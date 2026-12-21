@@ -209,7 +209,7 @@ async function request() {
           <div v-else-if="entry.kind === 'call'" class="call">
             <p class="call__title">전화 예약 요청</p>
             <p class="call__line call__line--store">
-              <span class="call__who">여행편집</span>
+              <span class="call__who">ClipTrip</span>
               {{ entry.record.venueName }}에 {{ entry.record.date }} {{ entry.record.time }}, {{ entry.record.partySize }}명
               예약 전화를 요청했어요.
             </p>

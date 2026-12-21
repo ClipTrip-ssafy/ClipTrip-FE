@@ -2,24 +2,18 @@
 import { computed, ref } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import helpIcon from '../assets/icons/help.svg'
-import logoIcon from '../assets/icons/logo.svg'
 import { useAuthStore } from '../stores/auth'
 import { useUiStore } from '../stores/ui'
 import AppIcon from './AppIcon.vue'
 import BaseButton from './BaseButton.vue'
+import BrandLogo from './BrandLogo.vue'
+import HeaderDock from './HeaderDock.vue'
 
 const auth = useAuthStore()
 const ui = useUiStore()
 const route = useRoute()
 const router = useRouter()
 const menuOpen = ref(false)
-
-const links = [
-  { key: 'home', label: '홈', to: '/' },
-  { key: 'trips', label: '내 일정', to: '/trips' },
-  { key: 'bookmarks', label: '북마크', to: '/bookmarks' },
-  { key: 'map', label: '지도', to: '/map' },
-]
 
 const active = computed(() => route.meta.nav as string | undefined)
 
@@ -39,29 +33,19 @@ async function onLogout() {
 <template>
   <header class="header">
     <div class="header__inner container">
-      <RouterLink to="/" class="logo" aria-label="여행편집 홈">
-        <span class="logo__mark"><AppIcon :src="logoIcon" :size="22" /></span>
-        <span class="logo__text">여행편집<span class="logo__dot">.</span></span>
+      <RouterLink to="/" class="logo" aria-label="ClipTrip 홈">
+        <BrandLogo animated />
       </RouterLink>
 
-      <nav class="nav" aria-label="주요 메뉴">
-        <RouterLink
-          v-for="link in links"
-          :key="link.key"
-          :to="link.to"
-          class="nav__link"
-          :class="{ 'is-active': active === link.key }"
-          :aria-current="active === link.key ? 'page' : undefined"
-        >
-          {{ link.label }}
-        </RouterLink>
-      </nav>
+      <HeaderDock class="nav" :active="active" />
 
       <div class="actions">
         <button type="button" class="help" aria-label="사용 방법" @click="ui.helpOpen = true">
           <AppIcon :src="helpIcon" :size="22" />
         </button>
-        <div class="account">
+        <!-- 새로고침 직후 로그인 상태를 되살리는 동안에는 「로그인」 대신 자리만 표시해 깜빡임을 막는다 -->
+        <span v-if="!auth.ready" class="account__pending" role="status" aria-label="로그인 상태 확인 중" />
+        <div v-else class="account">
           <BaseButton
             variant="outline"
             :aria-expanded="auth.loggedIn ? menuOpen : undefined"
@@ -101,55 +85,15 @@ async function onLogout() {
 .logo {
   display: inline-flex;
   align-items: center;
-  gap: 10px;
   justify-self: start;
+  font-size: 16px;
+  text-decoration: none;
 }
 
-.logo__mark {
-  display: grid;
-  place-items: center;
-  width: 35px;
-  height: 35px;
-  border-radius: var(--radius-button);
-  background: var(--color-deep);
-}
-
-.logo__text {
-  font-size: var(--fs-logo);
-  line-height: var(--lh-logo);
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.logo__dot {
-  color: var(--color-ink-logo-dot);
-}
-
-.nav {
-  display: flex;
-  align-items: center;
-  gap: 4px;
-  height: 46.4px;
-  padding: 4px;
-  border-radius: 23.2px;
-  background: var(--color-nav-bg);
-}
-
-.nav__link {
-  display: inline-flex;
-  align-items: center;
-  height: 38.4px;
-  padding: 0 15px;
-  border-radius: 19.2px;
-  font-size: var(--fs-ui);
-  line-height: var(--lh-ui);
-  font-weight: 700;
-  white-space: nowrap;
-}
-
-.nav__link.is-active {
-  background: var(--color-primary);
-  color: #fff;
+.logo:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 4px;
+  border-radius: 8px;
 }
 
 .actions {
@@ -175,6 +119,28 @@ async function onLogout() {
 
 .account {
   position: relative;
+}
+
+.account__pending {
+  display: block;
+  width: 92px;
+  height: 40px;
+  border-radius: var(--radius-button);
+  background: linear-gradient(90deg, var(--color-nav-bg) 0%, #ebe9e2 50%, var(--color-nav-bg) 100%);
+  background-size: 200% 100%;
+  animation: account-shimmer 1.2s ease-in-out infinite;
+}
+
+@keyframes account-shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .account__pending {
+    animation: none;
+  }
 }
 
 .account__menu {

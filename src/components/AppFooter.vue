@@ -1,61 +1,131 @@
 <script setup lang="ts">
-import { useRouter } from 'vue-router'
-import BaseButton from './BaseButton.vue'
+import { useUiStore } from '../stores/ui'
+import BrandLogo from './BrandLogo.vue'
 
-const router = useRouter()
+const ui = useUiStore()
+const year = new Date().getFullYear()
 
-async function focusUrlInput() {
-  if (router.currentRoute.value.path !== '/') await router.push('/')
-  window.scrollTo({ top: 0, behavior: 'smooth' })
-  window.setTimeout(() => document.getElementById('video-url')?.focus(), 350)
-}
+const menu = [
+  { to: '/', label: '홈' },
+  { to: '/trips', label: '내 일정' },
+  { to: '/bookmarks', label: '북마크' },
+  { to: '/map', label: '지도' },
+]
 </script>
 
 <template>
   <footer class="footer">
     <div class="footer__inner container">
-      <div>
-        <p class="footer__title">다음 여행을 편집해 보세요.</p>
-        <p class="footer__sub">영상 속 한 장면에서 시작하는 나만의 일정.</p>
+      <div class="footer__brand">
+        <RouterLink to="/" class="footer__logo" aria-label="ClipTrip 홈">
+          <BrandLogo :size="28" />
+        </RouterLink>
+        <p class="footer__desc">유튜브 여행 영상 속 장소를 찾아 지도와 일정으로 정리해 드려요.</p>
       </div>
-      <BaseButton variant="light" @click="focusUrlInput">영상 링크 넣기</BaseButton>
+
+      <nav class="footer__col" aria-label="바닥글 메뉴">
+        <p class="footer__head">서비스</p>
+        <ul>
+          <li v-for="m in menu" :key="m.to">
+            <RouterLink :to="m.to" class="footer__link">{{ m.label }}</RouterLink>
+          </li>
+        </ul>
+      </nav>
+
+      <div class="footer__col">
+        <p class="footer__head">도움말</p>
+        <ul>
+          <li><button type="button" class="footer__link" @click="ui.helpOpen = true">사용 방법</button></li>
+        </ul>
+      </div>
+    </div>
+
+    <div class="footer__bottom container">
+      <small>© {{ year }} ClipTrip</small>
     </div>
   </footer>
 </template>
 
 <style scoped>
 .footer {
-  background: var(--color-deep);
-  color: #fff;
+  border-top: 1px solid var(--color-border);
+  background: var(--color-library-bg);
+  color: var(--color-ink-soft);
+  font-size: var(--fs-small);
 }
 
 .footer__inner {
-  display: flex;
-  align-items: center;
-  justify-content: space-between;
-  gap: 24px;
-  min-height: 204px;
-  padding-block: 56px;
+  display: grid;
+  grid-template-columns: minmax(0, 1fr) 140px 140px;
+  gap: 32px;
+  padding-block: 40px 28px;
 }
 
-.footer__title {
-  font-size: var(--fs-footer);
-  line-height: var(--lh-footer);
+.footer__logo {
+  display: inline-flex;
+  font-size: 13px;
+  text-decoration: none;
+}
+
+.footer__desc {
+  max-width: 34ch;
+  margin-top: 10px;
+  line-height: 1.6;
+}
+
+.footer__head {
+  margin-bottom: 10px;
+  color: var(--color-deep);
   font-weight: 700;
 }
 
-.footer__sub {
-  margin-top: 4px;
-  color: var(--color-on-deep-soft);
-  font-size: var(--fs-body);
-  line-height: var(--lh-body);
+.footer__col ul {
+  display: grid;
+  gap: 8px;
+  margin: 0;
+  padding: 0;
+  list-style: none;
+}
+
+.footer__link {
+  padding: 0;
+  border: 0;
+  background: none;
+  color: inherit;
+  font: inherit;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.footer__link:hover {
+  color: var(--color-deep);
+  text-decoration: underline;
+}
+
+.footer__link:focus-visible {
+  outline: 2px solid var(--color-primary);
+  outline-offset: 2px;
+  border-radius: 2px;
+}
+
+.footer__bottom {
+  padding-block: 16px 28px;
+  border-top: 1px solid var(--color-border);
 }
 
 @media (max-width: 600px) {
   .footer__inner {
-    flex-direction: column;
-    align-items: flex-start;
-    padding-block: 40px calc(var(--tabbar-h) + 48px);
+    grid-template-columns: 1fr 1fr;
+    gap: 24px 16px;
+    padding-block: 32px 20px;
+  }
+
+  .footer__brand {
+    grid-column: 1 / -1;
+  }
+
+  .footer__bottom {
+    padding-bottom: calc(var(--tabbar-h) + 24px);
   }
 }
 </style>

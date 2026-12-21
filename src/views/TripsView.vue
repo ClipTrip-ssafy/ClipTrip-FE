@@ -52,7 +52,7 @@ async function create(value: TripFormValue) {
 
 <template>
   <section class="page container">
-    <SectionHeading as="h1" eyebrow="MY TRIPS" title="내 일정" description="날짜별로 장소를 묶고 방문 순서를 정리하세요.">
+    <SectionHeading as="h1" title="내 일정" description="날짜별로 장소를 묶고 방문 순서를 정리하세요.">
       <BaseButton v-if="auth.loggedIn" @click="formOpen = true">새 일정</BaseButton>
     </SectionHeading>
 

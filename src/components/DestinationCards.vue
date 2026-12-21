@@ -3,7 +3,7 @@ import fuji from '../assets/img/fujiyoshida.png'
 import kyoto from '../assets/img/kyoto-higashiyama.png'
 import tokyo from '../assets/img/tokyo-asakusa.png'
 
-/** 「EXPLORE THE MAP」 오른쪽 여행지 카드. 누르면 그 지역을 지도에서 연다. */
+/** 첫 화면 지도 소개 칸의 오른쪽 여행지 카드. 누르면 그 지역을 지도에서 연다. */
 const cards = [
   { label: '도쿄 아사쿠사', query: '아사쿠사', src: tokyo },
   { label: '교토 히가시야마', query: '히가시야마 교토', src: kyoto },

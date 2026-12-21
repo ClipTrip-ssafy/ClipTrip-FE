@@ -1,5 +1,5 @@
 <script setup lang="ts">
-/** 「섹션 제목」: VIDEO LIBRARY / 영상 보관함 / 설명 + 오른쪽 도구 */
+/** 「섹션 제목」: 영상 보관함 / 설명 + 오른쪽 도구 */
 defineProps<{ eyebrow?: string; title: string; description?: string; as?: 'h1' | 'h2' }>()
 </script>
 

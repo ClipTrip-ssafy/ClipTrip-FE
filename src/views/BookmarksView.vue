@@ -121,7 +121,7 @@ async function addToTrip(trip: TripSummary, day: number) {
 
 <template>
   <section class="page container">
-    <SectionHeading as="h1" eyebrow="BOOKMARKS" title="북마크" description="영상과 지도에서 찾은 장소를 폴더별로 모아두세요." />
+    <SectionHeading as="h1" title="북마크" description="영상과 지도에서 찾은 장소를 폴더별로 모아두세요." />
 
     <div class="bm__body">
       <LoginRequired v-if="!auth.loggedIn" description="로그인하면 장소를 폴더별로 모을 수 있어요." />

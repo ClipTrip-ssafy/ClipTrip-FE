@@ -14,7 +14,7 @@ const steps = [
 </script>
 
 <template>
-  <BaseModal :open="ui.helpOpen" title="여행편집 사용법" @close="ui.helpOpen = false">
+  <BaseModal :open="ui.helpOpen" title="ClipTrip 사용법" @close="ui.helpOpen = false">
     <ol class="steps">
       <li v-for="(step, i) in steps" :key="step.title" class="step">
         <span class="step__no">{{ i + 1 }}</span>
