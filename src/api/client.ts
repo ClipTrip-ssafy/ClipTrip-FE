@@ -7,25 +7,72 @@ export const API_BASE_URL = (import.meta.env.VITE_API_BASE_URL ?? 'http://localh
 )
 
 /**
- * access token 은 메모리에만 둔다. refresh token 은 백엔드가 HttpOnly 쿠키
- * (path=/api/v1/auth)로 관리한다.
+ * access token 은 만료 시각과 함께 localStorage 에 둔다. 새로고침해도 만료 전이면 재발급 없이 바로 쓴다.
+ * refresh token 은 백엔드가 HttpOnly 쿠키(path=/api/v1/auth)로 관리한다.
+ * 주의: localStorage 는 페이지의 스크립트가 읽을 수 있어서, XSS 가 생기면 토큰이 새어 나갈 수 있다.
+ *       화면에 외부 텍스트를 넣을 때 v-html 을 쓰지 않는다.
  */
-let accessToken: string | null = null
-const tokenListeners = new Set<(token: string | null) => void>()
+const TOKEN_KEY = 'cliptrip.auth'
+/** 만료 직전 토큰으로 보낸 요청이 서버에서 만료되지 않게 여유를 둔다 */
+const EXPIRY_MARGIN_MS = 30_000
 
-export function setAccessToken(token: string | null) {
-  accessToken = token
-  tokenListeners.forEach((fn) => fn(token))
+interface StoredToken {
+  token: string
+  expiresAt: number
 }
 
+export type TokenChangeSource = 'this-tab' | 'other-tab'
+
+function readStored(): StoredToken | null {
+  try {
+    const raw = localStorage.getItem(TOKEN_KEY)
+    if (!raw) return null
+    const v = JSON.parse(raw) as StoredToken
+    return typeof v.token === 'string' && typeof v.expiresAt === 'number' ? v : null
+  } catch {
+    return null
+  }
+}
+
+let stored: StoredToken | null = readStored()
+const tokenListeners = new Set<(token: string | null, source: TokenChangeSource) => void>()
+
+function notify(source: TokenChangeSource) {
+  tokenListeners.forEach((fn) => fn(stored?.token ?? null, source))
+}
+
+/** expiresIn: 초. 서버가 알려준 유효 시간 */
+export function setAccessToken(token: string | null, expiresIn = 0) {
+  stored = token ? { token, expiresAt: Date.now() + expiresIn * 1000 } : null
+  try {
+    if (stored) localStorage.setItem(TOKEN_KEY, JSON.stringify(stored))
+    else localStorage.removeItem(TOKEN_KEY)
+  } catch {
+    /* 사생활 보호 모드 등으로 저장이 막혀도 이 탭에서는 계속 쓴다 */
+  }
+  notify('this-tab')
+}
+
+function isFresh(t: StoredToken | null): t is StoredToken {
+  return !!t && t.expiresAt - EXPIRY_MARGIN_MS > Date.now()
+}
+
+/** 만료 전인 access token. 만료됐으면 null */
 export function getAccessToken() {
-  return accessToken
+  return isFresh(stored) ? stored.token : null
 }
 
-export function onAccessTokenChange(fn: (token: string | null) => void) {
+export function onAccessTokenChange(fn: (token: string | null, source: TokenChangeSource) => void) {
   tokenListeners.add(fn)
   return () => tokenListeners.delete(fn)
 }
+
+// 다른 탭에서 로그인·로그아웃·재발급하면 이 탭도 맞춘다
+window.addEventListener('storage', (e) => {
+  if (e.key !== TOKEN_KEY && e.key !== null) return
+  stored = readStored()
+  notify('other-tab')
+})
 
 export const http = axios.create({
   baseURL: `${API_BASE_URL}/api/v1`,
@@ -33,10 +80,12 @@ export const http = axios.create({
   timeout: 20000,
 })
 
-http.interceptors.request.use((config) => {
-  if (accessToken && !config.headers.Authorization) {
-    config.headers.Authorization = `Bearer ${accessToken}`
-  }
+http.interceptors.request.use(async (config) => {
+  if (config.headers.Authorization) return config
+  let token = getAccessToken()
+  // 저장된 토큰이 만료됐으면 보내기 전에 먼저 재발급한다 (인증 요청 자체는 제외: 재발급이 재발급을 기다리게 된다)
+  if (!token && stored && !config.url?.startsWith('/auth/')) token = await refreshAccessToken()
+  if (token) config.headers.Authorization = `Bearer ${token}`
   return config
 })
 
@@ -54,7 +103,7 @@ export async function completeLogin(loginCode: string) {
     { loginCode },
     { headers },
   )
-  setAccessToken(data.data.accessToken)
+  setAccessToken(data.data.accessToken, data.data.expiresIn)
   return data.data
 }
 
@@ -70,7 +119,7 @@ export function refreshAccessToken(): Promise<string | null> {
           headers,
           _skipAuthRetry: true,
         } as AxiosRequestConfig)
-        setAccessToken(data.data.accessToken)
+        setAccessToken(data.data.accessToken, data.data.expiresIn)
         return data.data.accessToken
       } catch {
         setAccessToken(null)
