@@ -1,0 +1,122 @@
+/* Figma 「여행편집 · 실측 컴포넌트 v2」에서 뽑은 디자인 토큰 */
+:root {
+  /* 색 */
+  --color-bg: #fafafa;
+  --color-surface: #ffffff;
+  --color-ink: #282c2b;
+  --color-ink-soft: #626965;
+  --color-ink-muted: #5c6057;
+  --color-ink-lead: #626359;
+  --color-ink-hint: #6a695f;
+  --color-ink-logo-dot: #424740;
+  --color-placeholder: #757575;
+
+  --color-primary: #28766d;
+  --color-primary-hover: #21655d;
+  --color-deep: #29443f;
+  --color-deep-tint: #d9eee9;
+  --color-on-deep-soft: #e8e5de;
+  --color-tab-active-bg: #e0efeb;
+
+  --color-border: #e2e7e4;
+  --color-border-strong: #b4b1a6;
+  --color-border-input: #d9d5cb;
+  --color-border-urlform: #dcdad2;
+  --color-border-filter: #e1ded6;
+
+  --color-nav-bg: #f2f1ec;
+  --color-library-bg: #f4f6f5;
+  --color-discover-bg: #f0f4f2;
+  --color-photo-placeholder: #e5e3dc;
+  --color-hero-placeholder: #d0dad6;
+  --color-subtle: #f7f6f2;
+
+  --color-tag-done-bg: #eeefe8;
+  --color-tag-done-fg: #555b50;
+  --color-tag-run-bg: #f4ecd0;
+  --color-tag-run-fg: #674e17;
+  --color-tag-fail-bg: #f6e3df;
+  --color-tag-fail-fg: #8a3324;
+  --color-danger: #b5452f;
+
+  --color-overlay: rgba(23, 43, 39, 0.478);
+  --color-processing: rgba(37, 59, 56, 0.64);
+  --color-playback: rgba(21, 38, 33, 0.65);
+
+  /* 챗봇 */
+  --color-chat-log: #f5f4ef;
+  --color-chat-border: #ebe9e2;
+  --color-chat-reply: #e9ebe2;
+  --color-chat-action: #f1f1eb;
+  --color-chat-action-border: #e3e1d9;
+  --color-call-border: #e7e5de;
+  --color-call-store: #f2f1ec;
+  --color-scroll-marker: #a3a49a;
+
+  /* 모서리 */
+  --radius-input: 9px;
+  --radius-button: 10px;
+  --radius-bubble: 12px;
+  --radius-card-sm: 14px;
+  --radius-card: 17px;
+  --radius-modal: 20px;
+  --radius-launcher: 21px;
+  --radius-hero: 25px;
+  --radius-pill: 999px;
+
+  /* 글자 */
+  --font-sans: 'Noto Sans KR', system-ui, -apple-system, 'Apple SD Gothic Neo', sans-serif;
+  --fs-display: 69.12px;
+  --lh-display: 100px;
+  --fs-h2: 43.2px;
+  --lh-h2: 62px;
+  --fs-footer: 41.6px;
+  --lh-footer: 60px;
+  --fs-modal-title: 28px;
+  --lh-modal-title: 40px;
+  --fs-logo: 23px;
+  --lh-logo: 34px;
+  --fs-card-title: 19px;
+  --lh-card-title: 27px;
+  --fs-lead: 17px;
+  --lh-lead: 25px;
+  --fs-body: 16px;
+  --lh-body: 24px;
+  --fs-input: 15px;
+  --fs-ui: 14px;
+  --lh-ui: 20px;
+  --fs-small: 13px;
+  --lh-small: 19px;
+  --fs-caption: 12px;
+  --lh-caption: 17px;
+  --fs-micro: 11px;
+  --lh-micro: 16px;
+
+  /* 레이아웃 */
+  --container: 1240px;
+  --gutter: 18px;
+  --header-h: 77px;
+  --tabbar-h: 65px;
+}
+
+@media (max-width: 1024px) {
+  :root {
+    --fs-display: 44px;
+    --lh-display: 56px;
+    --fs-h2: 34px;
+    --lh-h2: 46px;
+    --fs-footer: 30px;
+    --lh-footer: 42px;
+  }
+}
+
+@media (max-width: 600px) {
+  :root {
+    --fs-display: 40px;
+    --lh-display: 50px;
+    --fs-h2: 30px;
+    --lh-h2: 40px;
+    --fs-footer: 24px;
+    --lh-footer: 34px;
+  }
+}
