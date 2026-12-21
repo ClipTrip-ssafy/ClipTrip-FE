@@ -140,3 +140,52 @@ img {
     padding-bottom: calc(var(--tabbar-h) + 64px);
   }
 }
+
+/* 지도 핀 (구글맵·OpenStreetMap 공통). --pin 으로 날짜별 색을 받는다 */
+.map-pin {
+  display: grid;
+  place-items: center;
+  width: 30px;
+  height: 30px;
+  border: 2px solid #fff;
+  border-radius: 50%;
+  background: var(--pin, var(--color-primary));
+  color: #fff;
+  font: 700 12px/1 var(--font-sans);
+  box-shadow: 0 3px 10px rgba(23, 43, 39, 0.35);
+  cursor: pointer;
+  transition:
+    transform 0.15s ease,
+    opacity 0.15s ease;
+}
+
+.map-pin.is-active {
+  transform: scale(1.25);
+  box-shadow:
+    0 0 0 4px color-mix(in srgb, var(--pin, var(--color-primary)) 30%, transparent),
+    0 4px 12px rgba(23, 43, 39, 0.4);
+}
+
+.map-pin.is-dim {
+  opacity: 0.35;
+  transform: scale(0.85);
+}
+
+.map-pin.is-pulse {
+  animation: map-pin-pulse 0.9s ease-in-out infinite;
+}
+
+@keyframes map-pin-pulse {
+  50% {
+    transform: scale(1.35);
+    box-shadow: 0 0 0 8px color-mix(in srgb, var(--pin, var(--color-primary)) 25%, transparent);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .map-pin,
+  .map-pin.is-pulse {
+    animation: none;
+    transition: none;
+  }
+}
