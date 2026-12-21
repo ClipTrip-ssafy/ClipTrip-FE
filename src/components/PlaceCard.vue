@@ -7,6 +7,8 @@ defineProps<{
   category?: string | null
   address?: string | null
   description?: string | null
+  /** 이미 담긴 북마크 폴더 이름들. 있으면 「북마크됨」 표시를 붙인다 */
+  savedIn?: string[] | null
 }>()
 </script>
 
@@ -18,6 +20,12 @@ defineProps<{
     </div>
     <p v-if="address" class="place__text">{{ address }}</p>
     <p v-if="description" class="place__text place__desc">{{ description }}</p>
+    <p v-if="savedIn?.length" class="place__saved">
+      <svg width="12" height="12" viewBox="0 0 24 24" aria-hidden="true">
+        <path d="M6 3h12a1 1 0 0 1 1 1v17l-7-4.5L5 21V4a1 1 0 0 1 1-1Z" fill="currentColor" />
+      </svg>
+      <span>북마크됨 · {{ savedIn.join(', ') }}</span>
+    </p>
     <div v-if="$slots.default" class="place__actions">
       <slot />
     </div>
@@ -68,6 +76,26 @@ defineProps<{
 
 .place__desc {
   margin-top: 11px;
+}
+
+.place__saved {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  max-width: 100%;
+  margin-top: 8px;
+  padding: 3px 9px;
+  border-radius: 999px;
+  background: var(--color-tab-active-bg);
+  color: var(--color-primary);
+  font-size: var(--fs-caption);
+  font-weight: 700;
+}
+
+.place__saved span {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
 }
 
 .place__actions {

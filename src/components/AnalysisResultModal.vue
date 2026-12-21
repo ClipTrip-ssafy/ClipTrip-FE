@@ -33,12 +33,58 @@ const open = computed(() => ui.analysisId !== null)
 const places = computed(() => detail.value?.places ?? [])
 const placeRef = (p: VideoAnalysisPlace) => ({ analysisPlaceId: Number(p.analysisPlaceId) })
 
+/**
+ * 장소(placeId)별로 담긴 북마크 폴더 이름.
+ * 「어떤 장소가 북마크됐는지」 알려주는 API 가 없어서, 결과 창을 열 때 폴더들을 훑어 만든다.
+ */
+const savedIn = ref(new Map<string, string[]>())
+const savedFor = (p: VideoAnalysisPlace) => (p.placeId ? savedIn.value.get(p.placeId) ?? null : null)
+
+async function loadSaved() {
+  const map = new Map<string, string[]>()
+  try {
+    const folders: BookmarkFolder[] = []
+    let cursor: string | null = null
+    do {
+      const page = await bookmarkApi.listFolders(cursor)
+      folders.push(...page.items)
+      cursor = page.nextCursor
+    } while (cursor)
+    await Promise.all(
+      folders
+        .filter((f) => f.placeCount > 0)
+        .map(async (f) => {
+          let c: string | null = null
+          do {
+            const page = await bookmarkApi.listPlaces(f.bookmarkId, c)
+            for (const bp of page.items) map.set(bp.placeId, [...(map.get(bp.placeId) ?? []), f.name])
+            c = page.nextCursor
+          } while (c)
+        }),
+    )
+  } catch {
+    /* 표시를 못 해도 결과 창은 그대로 쓴다 */
+  }
+  savedIn.value = map
+}
+
+function markSaved(placeId: string | null, folderName: string) {
+  if (!placeId) return
+  const names = savedIn.value.get(placeId) ?? []
+  if (names.includes(folderName)) return
+  const next = new Map(savedIn.value)
+  next.set(placeId, [...names, folderName])
+  savedIn.value = next
+}
+
 watch(
   () => ui.analysisId,
   async (id) => {
     detail.value = null
     error.value = null
+    savedIn.value = new Map()
     if (!id) return
+    void loadSaved()
     loading.value = true
     try {
       detail.value = await videoAnalysisApi.get(id)
@@ -72,7 +118,8 @@ async function onBookmarkPick(folder: BookmarkFolder) {
   let ok = 0
   for (const p of list) {
     try {
-      await bookmarkApi.addPlace(folder.bookmarkId, placeRef(p))
+      const saved = await bookmarkApi.addPlace(folder.bookmarkId, placeRef(p))
+      markSaved(saved.placeId ?? p.placeId, folder.name)
       ok++
     } catch {
       /* 이미 담긴 장소 등은 건너뛴다 */
@@ -137,8 +184,11 @@ async function onTripCreate(value: TripFormValue) {
           :category="place.category"
           :address="place.address"
           :description="place.description"
+          :saved-in="savedFor(place)"
         >
-          <BaseButton variant="subtle" @click="askBookmark(place)">북마크 추가</BaseButton>
+          <BaseButton variant="subtle" @click="askBookmark(place)">
+            {{ savedFor(place) ? '다른 폴더에도 담기' : '북마크 추가' }}
+          </BaseButton>
           <BaseButton variant="outline" @click="askTrip(place)">일정에 추가</BaseButton>
         </PlaceCard>
       </div>
