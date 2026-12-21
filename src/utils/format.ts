@@ -7,6 +7,9 @@ const CATEGORY_LABELS: Record<string, string> = {
   cafe: '카페',
   coffee_shop: '카페',
   bakery: '카페',
+  // 백엔드 분류(ATTRACTION, SHOPPING 등)
+  attraction: '명소',
+  shopping: '쇼핑',
   tourist_attraction: '명소',
   museum: '명소',
   park: '명소',
@@ -53,4 +56,18 @@ export function isYoutubeUrl(value: string) {
   } catch {
     return false
   }
+}
+
+/**
+ * 분석 진행률을 단계 문구로 바꾼다.
+ * 백엔드는 시작 10% → Gemini 분석 끝 60% → 장소 매칭 끝 90% 로만 값을 올려서,
+ * 숫자 대신 지금 하는 일을 보여준다. step 은 1~3 (0 이면 아직 대기 중)
+ */
+export function analysisStage(status: string, progress: number) {
+  if (status === 'PENDING' || progress < 10)
+    return { step: 0, text: '분석을 준비하고 있어요', hint: null }
+  if (progress < 60)
+    return { step: 1, text: '영상을 보는 중이에요', hint: '영상 길이에 따라 몇 분 걸릴 수 있어요' }
+  if (progress < 90) return { step: 2, text: '장소를 찾는 중이에요', hint: null }
+  return { step: 3, text: '저장하는 중이에요', hint: null }
 }

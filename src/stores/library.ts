@@ -2,10 +2,16 @@ import { defineStore } from 'pinia'
 import { computed, ref } from 'vue'
 import { videoAnalysisApi } from '../api/endpoints'
 import type { VideoAnalysisStatus, VideoAnalysisSummary } from '../api/types'
+import { youtubeId } from '../utils/youtube'
 
 export type LibraryFilter = 'ALL' | 'RUNNING' | 'COMPLETED'
 
 const POLL_MS = 4000
+
+/** 유튜브 링크 모양(watch, shorts, youtu.be)이 달라도 같은 영상이면 같은 키 */
+function videoKey(url: string) {
+  return youtubeId(url) ?? url
+}
 
 /** 영상 보관함. 분석 중인 영상이 있으면 주기적으로 다시 불러온다. */
 export const useLibraryStore = defineStore('library', () => {
@@ -22,10 +28,25 @@ export const useLibraryStore = defineStore('library', () => {
     return status === 'PENDING' || status === 'PROCESSING'
   }
 
+  /**
+   * 다시 분석하면 서버에 새 분석이 생기고 예전 실패 기록도 남는다.
+   * 같은 영상의 더 최근 분석이 있으면 예전 실패 기록은 보관함에서 숨긴다.
+   */
+  const visibleItems = computed(() => {
+    const seen = new Set<string>()
+    return items.value.filter((v) => {
+      const key = videoKey(v.videoUrl)
+      const hasNewer = seen.has(key)
+      seen.add(key)
+      return !(hasNewer && v.status === 'FAILED')
+    })
+  })
+
   function filtered(filter: LibraryFilter) {
-    if (filter === 'RUNNING') return items.value.filter((v) => isRunning(v.status))
-    if (filter === 'COMPLETED') return items.value.filter((v) => v.status === 'COMPLETED')
-    return items.value
+    const list = visibleItems.value
+    if (filter === 'RUNNING') return list.filter((v) => isRunning(v.status))
+    if (filter === 'COMPLETED') return list.filter((v) => v.status === 'COMPLETED')
+    return list
   }
 
   async function load() {
@@ -63,6 +84,11 @@ export const useLibraryStore = defineStore('library', () => {
     return created
   }
 
+  /** 실패한 영상을 같은 링크로 다시 분석 요청한다 */
+  async function retry(item: VideoAnalysisSummary) {
+    return submit(item.videoUrl)
+  }
+
   function schedulePoll() {
     stopPolling()
     if (running.value.length === 0) return
@@ -90,5 +116,5 @@ export const useLibraryStore = defineStore('library', () => {
     loaded.value = false
   }
 
-  return { items, nextCursor, loading, loaded, error, running, filtered, load, loadMore, submit, reset, isRunning }
+  return { items, nextCursor, loading, loaded, error, running, filtered, load, loadMore, submit, retry, reset, isRunning }
 })
