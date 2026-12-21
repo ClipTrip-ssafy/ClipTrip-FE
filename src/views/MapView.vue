@@ -1,5 +1,4 @@
 <script setup lang="ts">
-import L from 'leaflet'
 import { computed, onBeforeUnmount, onMounted, ref, shallowRef, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { errorMessage } from '../api/client'
@@ -8,9 +7,11 @@ import type { BookmarkFolder, PlaceSearchItem, TripDetail, TripSummary } from '.
 import BaseButton from '../components/BaseButton.vue'
 import BookmarkPickerModal from '../components/BookmarkPickerModal.vue'
 import LoginRequired from '../components/LoginRequired.vue'
+import PlaceDetailCard from '../components/PlaceDetailCard.vue'
 import SegmentedTabs from '../components/SegmentedTabs.vue'
 import TripPickerModal from '../components/TripPickerModal.vue'
 import { useWhenLoggedIn } from '../composables/useRequireLogin'
+import { createMapCanvas, type MapCanvas, type MapPath } from '../map/mapCanvas'
 import { useUiStore } from '../stores/ui'
 import { categoryLabel, formatDistance } from '../utils/format'
 
@@ -40,8 +41,7 @@ const modeOptions: { value: Mode; label: string }[] = [
 ]
 
 const mapEl = ref<HTMLElement | null>(null)
-const map = shallowRef<L.Map | null>(null)
-const layer = shallowRef<L.LayerGroup | null>(null)
+const canvas = shallowRef<MapCanvas | null>(null)
 
 const trips = ref<TripSummary[]>([])
 const tripId = ref<string | null>((route.query.trip as string) ?? null)
@@ -60,6 +60,9 @@ const loading = ref(false)
 const error = ref<string | null>(null)
 const activeKey = ref<string | null>(null)
 
+// 핀이나 목록을 누르면 그 장소의 상세 카드를 지도 위에 띄운다
+const activePin = computed(() => pins.value.find((p) => p.key === activeKey.value) ?? null)
+
 const bookmarkTarget = ref<Pin | null>(null)
 const tripTarget = ref<Pin | null>(null)
 const busy = ref(false)
@@ -74,55 +77,46 @@ const dayModel = computed({
 
 /* ---------- 지도 ---------- */
 
-onMounted(() => {
+let unmounted = false
+
+onMounted(async () => {
   if (!mapEl.value) return
-  map.value = L.map(mapEl.value, { zoomControl: false }).setView([35.6812, 139.7671], 11)
-  L.control.zoom({ position: 'bottomright' }).addTo(map.value)
-  L.tileLayer('https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png', {
-    maxZoom: 19,
-    attribution: '&copy; OpenStreetMap contributors',
-  }).addTo(map.value)
-  layer.value = L.layerGroup().addTo(map.value)
-  draw()
+  const c = await createMapCanvas(mapEl.value, (key) => (activeKey.value = key))
+  if (unmounted) return c.destroy()
+  canvas.value = c
+  draw(lastPaths)
 })
 
-onBeforeUnmount(() => map.value?.remove())
+onBeforeUnmount(() => {
+  unmounted = true
+  canvas.value?.destroy()
+})
 
-function pinIcon(label: string, active: boolean) {
-  return L.divIcon({
-    className: '',
-    html: `<span class="map-pin${active ? ' is-active' : ''}">${label}</span>`,
-    iconSize: [30, 30],
-    iconAnchor: [15, 15],
-  })
+function mapPins() {
+  return pins.value.map((p, i) => ({
+    key: p.key,
+    lat: p.lat,
+    lng: p.lng,
+    label: p.label ?? String(i + 1),
+    title: p.name,
+    active: p.key === activeKey.value,
+  }))
 }
 
-function draw(paths: [number, number][][] = []) {
-  const m = map.value
-  const g = layer.value
-  if (!m || !g) return
-  g.clearLayers()
-  paths.forEach((path) =>
-    L.polyline(path, { color: '#28766d', weight: 4, opacity: 0.85 }).addTo(g),
-  )
-  pins.value.forEach((p, i) => {
-    L.marker([p.lat, p.lng], { icon: pinIcon(p.label ?? String(i + 1), p.key === activeKey.value), title: p.name })
-      .on('click', () => (activeKey.value = p.key))
-      .addTo(g)
-  })
-  if (pins.value.length) {
-    const bounds = L.latLngBounds(pins.value.map((p) => [p.lat, p.lng] as [number, number]))
-    m.fitBounds(bounds, { padding: [60, 60], maxZoom: 15 })
-  }
+/** 데이터가 바뀌었을 때: 다시 그리고 전부 보이게 맞춘다 */
+function draw(paths: MapPath[] = []) {
+  canvas.value?.render(mapPins(), paths, true)
 }
+
+// 선택만 바뀌었을 때는 화면 위치를 그대로 두고 핀 강조만 바꾼다
+watch(activeKey, () => canvas.value?.render(mapPins(), lastPaths, false))
 
 function focus(pin: Pin) {
   activeKey.value = pin.key
-  map.value?.setView([pin.lat, pin.lng], Math.max(map.value.getZoom(), 15))
-  draw(lastPaths)
+  canvas.value?.focus(pin.lat, pin.lng)
 }
 
-let lastPaths: [number, number][][] = []
+let lastPaths: MapPath[] = []
 
 /* ---------- 데이터 ---------- */
 
@@ -311,6 +305,10 @@ async function onTripPick(t: TripSummary, d: number) {
           <p v-if="distance !== null" class="panel__distance">
             이동 거리 <strong>{{ formatDistance(distance) }}</strong>
           </p>
+          <!-- 지도 탭은 보기 전용. 순서·날짜를 바꾸는 편집은 일정 상세에서 한다 -->
+          <RouterLink v-if="tripId" v-slot="{ navigate }" :to="`/trips/${tripId}`" custom>
+            <BaseButton variant="outline" size="sm" class="panel__edit" @click="navigate">이 일정 편집하기</BaseButton>
+          </RouterLink>
         </div>
 
         <div v-else-if="mode === 'bookmark'" class="panel__controls">
@@ -353,7 +351,17 @@ async function onTripPick(t: TripSummary, d: number) {
       </template>
     </aside>
 
-    <div ref="mapEl" class="map" role="region" aria-label="지도" />
+    <div class="stage">
+      <div ref="mapEl" class="map" role="region" aria-label="지도" />
+      <PlaceDetailCard
+        v-if="activePin"
+        class="stage__detail"
+        :target="activePin"
+        @close="activeKey = null"
+        @bookmark="bookmarkTarget = activePin"
+        @trip="tripTarget = activePin"
+      />
+    </div>
 
     <BookmarkPickerModal
       :open="bookmarkTarget !== null"
@@ -406,6 +414,10 @@ async function onTripPick(t: TripSummary, d: number) {
 }
 
 .panel__days {
+  align-self: flex-start;
+}
+
+.panel__edit {
   align-self: flex-start;
 }
 
@@ -486,27 +498,35 @@ async function onTripPick(t: TripSummary, d: number) {
   padding: 0 12px 11px 46px;
 }
 
+.stage {
+  position: relative;
+  min-width: 0;
+  min-height: 300px;
+}
+
+.stage .map {
+  position: absolute;
+  inset: 0;
+}
+
+/* 지도 위 왼쪽 위에 뜨는 상세 카드. 지도 레이어(z-index 0)보다 위 */
+.stage__detail {
+  position: absolute;
+  top: 16px;
+  left: 16px;
+  z-index: 2;
+  width: min(360px, calc(100% - 32px));
+  max-height: calc(100% - 32px);
+  overflow-y: auto;
+}
+
 .map {
+  /* Leaflet 내부 레이어(z-index 400~1000)가 로그인 창·챗봇·메뉴 위로 올라오지 않게 지도 안에 가둔다 */
+  position: relative;
+  z-index: 0;
+  isolation: isolate;
   min-height: 300px;
   background: var(--color-photo-placeholder);
-}
-
-.map :deep(.map-pin) {
-  display: grid;
-  place-items: center;
-  width: 30px;
-  height: 30px;
-  border: 2px solid #fff;
-  border-radius: 50%;
-  background: var(--color-primary);
-  color: #fff;
-  font: 700 12px/1 var(--font-sans);
-  box-shadow: 0 3px 10px rgba(23, 43, 39, 0.35);
-}
-
-.map :deep(.map-pin.is-active) {
-  background: var(--color-deep);
-  transform: scale(1.2);
 }
 
 @media (max-width: 1024px) {
@@ -522,8 +542,16 @@ async function onTripPick(t: TripSummary, d: number) {
     height: auto;
   }
 
-  .map {
+  .stage {
     height: 52vh;
+  }
+
+  .stage__detail {
+    top: auto;
+    bottom: 12px;
+    left: 12px;
+    width: calc(100% - 24px);
+    max-height: calc(100% - 24px);
   }
 
   .panel {
