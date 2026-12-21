@@ -11,7 +11,7 @@ Vue 3 · Vite · TypeScript · Vue Router · Pinia · axios · Leaflet(OpenStree
 
 ```bash
 npm install
-cp .env.example .env.local   # VITE_API_BASE_URL 을 백엔드 주소로
+cp .env.example .env.local   # VITE_API_BASE_URL 을 백엔드 주소로 (배포: https://cliptrip-be-production.up.railway.app)
 npm run dev                  # http://localhost:5173
 ```
 
