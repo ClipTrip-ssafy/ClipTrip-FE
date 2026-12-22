@@ -873,6 +873,7 @@ function removeTrip() {
 
   /* 휴대폰에서는 목록이 더 많이 보이게 지도를 낮게 */
   .tmap {
+    flex: none;
     height: min(30vh, 240px);
   }
 
