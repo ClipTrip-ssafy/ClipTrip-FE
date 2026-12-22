@@ -182,6 +182,7 @@ const sideTabs = [
 ]
 const bookmarkSheet = ref(false)
 const addDay = ref(1)
+const showTripPlaces = ref(false)
 const adding = ref<string | null>(null)
 
 // 날짜 탭을 고르면 넣을 날짜도 그날로 맞춘다
@@ -428,6 +429,8 @@ async function removeTrip() {
           <div v-if="sideTab === 'bookmarks'" class="side-panel">
             <TripBookmarkPanel
               v-model:day="addDay"
+              v-model:show-trip="showTripPlaces"
+              :board="board"
               :day-count="trip.dayCount"
               :in-trip="inTrip"
               :adding="adding"
@@ -442,6 +445,8 @@ async function removeTrip() {
         <div class="sheet-panel">
           <TripBookmarkPanel
             v-model:day="addDay"
+            v-model:show-trip="showTripPlaces"
+            :board="board"
             :day-count="trip.dayCount"
             :in-trip="inTrip"
             :adding="adding"

@@ -26,6 +26,7 @@ export function createLeafletCanvas(
     maxZoom: 19,
     attribution: '&copy; OpenStreetMap contributors',
   }).addTo(map)
+  const zoomOptions = opts.instantZoom ? { animate: false } : {}
   const layer = L.layerGroup().addTo(map)
 
   return {
@@ -52,12 +53,12 @@ export function createLeafletCanvas(
       const targets = fitTargets(pins, fit)
       if (targets.length) {
         const bounds = L.latLngBounds(targets.map((p) => [p.lat, p.lng] as [number, number]))
-        map.fitBounds(bounds, { padding: [fitPadding(opts), fitPadding(opts)], maxZoom: FOCUS_ZOOM })
+        map.fitBounds(bounds, { padding: [fitPadding(opts), fitPadding(opts)], maxZoom: FOCUS_ZOOM, ...zoomOptions })
       }
     },
 
     focus(lat: number, lng: number) {
-      map.setView([lat, lng], Math.max(map.getZoom(), FOCUS_ZOOM))
+      map.setView([lat, lng], Math.max(map.getZoom(), FOCUS_ZOOM), zoomOptions)
     },
 
     resize() {
