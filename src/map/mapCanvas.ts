@@ -29,8 +29,25 @@ export interface RouteLine {
   dim?: boolean
 }
 
-export function toLine(line: MapPath | RouteLine): RouteLine {
+function toLine(line: MapPath | RouteLine): RouteLine {
   return Array.isArray(line) ? { points: line } : line
+}
+
+// 외곽선을 먼저 그려 구간이 겹치더라도 경로 안쪽이 끊겨 보이지 않게 한다.
+export function routeStrokes(paths: (MapPath | RouteLine)[]) {
+  const lines = paths.map(toLine)
+  const active = lines.filter(line => !line.dim)
+  return [
+    ...lines.filter(line => line.dim).map(line => ({
+      points: line.points, color: line.color ?? ROUTE_COLOR, weight: 3, opacity: 0.28, zIndex: 1,
+    })),
+    ...active.map(line => ({
+      points: line.points, color: '#FFFFFF', weight: 7, opacity: 0.92, zIndex: 2,
+    })),
+    ...active.map(line => ({
+      points: line.points, color: line.color ?? ROUTE_COLOR, weight: 4, opacity: 1, zIndex: 3,
+    })),
+  ]
 }
 
 export interface MapCanvas {
@@ -47,7 +64,7 @@ export interface MapCanvas {
 }
 
 export const DEFAULT_CENTER = { lat: 35.6812, lng: 139.7671 }
-export const ROUTE_COLOR = '#28766d'
+const ROUTE_COLOR = '#E95120'
 export const FIT_PADDING = 60
 export const FOCUS_ZOOM = 15
 
@@ -67,9 +84,22 @@ export function fitTargets(pins: MapPin[], fit: boolean | MapPin[]) {
   return fit === true ? pins : fit
 }
 
+export interface MapPlace {
+  key: string
+  googlePlaceId: string
+  name: string
+  category: string | null
+  address: string | null
+  lat: number
+  lng: number
+}
+
 export interface CanvasOptions {
+  onPlaceClick?: (place: MapPlace) => void
   /** 작은 지도: 확대/축소 버튼을 숨기고 가장자리 여백을 줄인다 */
   compact?: boolean
+  /** Leaflet에서 연속 선택 시 이전 확대 동작과 겹치지 않도록 한다. */
+  instantZoom?: boolean
 }
 
 export function fitPadding(opts: CanvasOptions) {

@@ -193,6 +193,11 @@ export interface RouteResponse {
 
 /* 전화 예약 */
 export type ReservationStatus =
+  | 'DISPATCH_UNKNOWN'
+  | 'UNDETERMINED'
+  | 'RESCHEDULE_REQUESTED'
+  | 'RESCHEDULE_UNDETERMINED'
+  | 'CANCELLATION_UNDETERMINED'
   | 'REQUESTED'
   | 'CONFIRMED'
   | 'NOT_CONFIRMED'
@@ -206,7 +211,10 @@ export interface ReservationBody {
   partySize: number
   visitAt: string
   timeZone: string
-  callLanguage: 'ko'
+  callLanguage: 'ko' | 'en' | 'ja' | 'zh'
+  tripId?: string
+  reservationPhoneNumber?: string
+  shareReservationPhoneNumber?: boolean
   reservationName: string
   requests?: string
 }
@@ -215,4 +223,31 @@ export interface ReservationResponse {
   reservationId: string
   status: ReservationStatus
   callId: string | null
+}
+
+export interface ReservationSummary extends Pick<ReservationBody, 'venueName' | 'visitAt' | 'partySize' | 'timeZone'> {
+  reservationId: string
+  status: ReservationStatus
+}
+
+export interface ReservationCall {
+  callId: string
+  callType: 'BOOKING' | 'CANCELLATION' | 'RESCHEDULE'
+  status: 'PENDING' | 'ACCEPTED' | 'IN_PROGRESS' | 'COMPLETED' | 'FAILED'
+  analysisStatus: string | null
+  failureCode: string | null
+  failureMessage: string | null
+  summary: string | null
+  transcript: { role: string; text: string; translationKo?: string; translationPending?: boolean }[]
+}
+
+export interface ReservationDetail extends ReservationSummary {
+  calls: ReservationCall[]
+  autoRetryAt: string | null
+}
+
+export interface CallUpdate {
+  reservationId: string
+  reservationStatus: ReservationStatus
+  call: ReservationCall
 }
