@@ -38,6 +38,7 @@ async function load() {
   extras.value = null
   error.value = null
   photoFailed.value = false
+  loading.value = false
   if (!id) return
   loading.value = true
   const [d, x] = await Promise.allSettled([placeApi.get(id), fetchPlaceExtras(id)])
@@ -50,7 +51,8 @@ async function load() {
 
 watch(() => props.target.key, load, { immediate: true })
 
-const name = computed(() => detail.value?.name ?? props.target.name)
+const name = computed(() => detail.value?.name || props.target.name || (loading.value ? '장소 확인 중…' : '선택한 장소'))
+const resolved = computed(() => ({ ...props.target, name: name.value }))
 const address = computed(() => detail.value?.address ?? props.target.address)
 const category = computed(() => categoryLabel(detail.value?.category ?? props.target.category))
 const mapsUrl = computed(
@@ -59,7 +61,7 @@ const mapsUrl = computed(
     `https://www.google.com/maps/search/?api=1&query=${props.target.lat},${props.target.lng}` +
       (props.target.googlePlaceId ? `&query_place_id=${props.target.googlePlaceId}` : ''),
 )
-const saved = computed(() => (detail.value?.bookmarkIds.length ?? 0) > 0)
+const saved = computed(() => (detail.value?.bookmarkIds?.length ?? 0) > 0)
 const stars = computed(() => {
   const r = extras.value?.rating
   return r == null ? null : r.toFixed(1)
@@ -142,10 +144,10 @@ onBeforeUnmount(() => window.removeEventListener('keydown', onKey))
       <p v-else-if="error" class="detail__soft">{{ error }}</p>
 
       <div class="detail__actions">
-        <BaseButton v-if="target.googlePlaceId" size="sm" @click="emit('bookmark', target)">북마크 추가</BaseButton>
-        <BaseButton v-if="target.googlePlaceId" size="sm" variant="outline" @click="emit('trip', target)">
-          일정에 추가
-        </BaseButton>
+        <slot v-if="target.googlePlaceId && (detail?.name || target.name)" name="actions" :placeName="name">
+          <BaseButton size="sm" @click="emit('bookmark', resolved)">북마크 추가</BaseButton>
+          <BaseButton size="sm" variant="outline" @click="emit('trip', resolved)">일정에 추가</BaseButton>
+        </slot>
         <a class="detail__link" :href="mapsUrl" target="_blank" rel="noopener">구글 지도에서 보기</a>
       </div>
     </div>

@@ -1,7 +1,7 @@
 import { onBeforeUnmount, ref, shallowRef, watch, type Ref } from 'vue'
 import { routeApi } from '../api/endpoints'
 import type { TripPlace } from '../api/types'
-import { createMapCanvas, type MapCanvas, type MapPath, type MapPin, type RouteLine } from '../map/mapCanvas'
+import { createMapCanvas, type MapCanvas, type MapPlace, type MapPath, type MapPin, type RouteLine } from '../map/mapCanvas'
 import { dayColor } from '../utils/dayColors'
 
 export interface BoardDay {
@@ -34,6 +34,7 @@ export function useTripMap(opts: {
   hoverKey: Ref<string | null>
   dragKey: Ref<string | null>
   onPinClick: (tripPlaceId: string) => void
+  onPlaceClick: (place: MapPlace) => void
 }) {
   const { board, selectedDay, hoverKey, dragKey } = opts
   const mapEl = ref<HTMLElement | null>(null)
@@ -139,7 +140,7 @@ export function useTripMap(opts: {
 
   watch(mapEl, async (el) => {
     if (!el || canvas.value) return
-    const c = await createMapCanvas(el, opts.onPinClick)
+    const c = await createMapCanvas(el, opts.onPinClick, { onPlaceClick: opts.onPlaceClick })
     if (unmounted) return c.destroy()
     canvas.value = c
     fitted = pins().length > 0

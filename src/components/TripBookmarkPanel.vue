@@ -6,7 +6,7 @@ import type { BookmarkFolder, BookmarkPlace, PlaceSearchItem, TripPlace } from '
 import type { BoardDay } from '../composables/useTripMap'
 import { dayColor } from '../utils/dayColors'
 import { categoryLabel } from '../utils/format'
-import { DEFAULT_CENTER, createMapCanvas, type MapCanvas, type MapPin } from '../map/mapCanvas'
+import { DEFAULT_CENTER, createMapCanvas, type MapCanvas, type MapPlace, type MapPin } from '../map/mapCanvas'
 import SegmentedTabs from './SegmentedTabs.vue'
 
 /** 일정에 넣을 장소 (북마크든 검색 결과든 구글 장소 id 로 넣는다) */
@@ -32,7 +32,7 @@ const props = defineProps<{
   /** 검색할 때 이 근처를 먼저 보여준다 (일정에 있는 장소 위치) */
   near?: { lat: number; lng: number } | null
 }>()
-const emit = defineEmits<{ 'update:day': [day: number]; add: [target: AddTarget] }>()
+const emit = defineEmits<{ 'update:day': [day: number]; add: [target: AddTarget]; detail: [place: MapPlace] }>()
 
 const showTrip = defineModel<boolean>('showTrip', { required: true })
 const mode = ref<'bookmarks' | 'search'>('bookmarks')
@@ -223,7 +223,20 @@ watch([mapEl, pins, showTrip], async ([el, markers, enabled], [, , wasEnabled]) 
   if (!canvas) {
     initializing = true
     try {
-      const map = await createMapCanvas(el, selectPlace, { compact: true, instantZoom: true })
+      const map = await createMapCanvas(el, key => {
+        selectPlace(key)
+        const pin = pins.value.find(p => p.key === key)
+        const place = visible.value.find(p => p.googlePlaceId === key)
+          ?? props.board.flatMap(day => day.places).find(p => p.googlePlaceId === key)
+        if (pin && place) emit('detail', {
+          key, googlePlaceId: key, name: place.name, category: place.category,
+          address: place.address, lat: pin.lat, lng: pin.lng,
+        })
+      }, {
+        compact: true,
+        instantZoom: true,
+        onPlaceClick: place => emit('detail', place),
+      })
       if (disposed) return map.destroy()
       canvas = map
       observer = new ResizeObserver(() => {

@@ -63,7 +63,10 @@ const error = ref<string | null>(null)
 const activeKey = ref<string | null>(null)
 
 // 핀이나 목록을 누르면 그 장소의 상세 카드를 지도 위에 띄운다
-const activePin = computed(() => pins.value.find((p) => p.key === activeKey.value) ?? null)
+const poi = ref<Pin | null>(null)
+const activePin = computed(() => poi.value?.key === activeKey.value
+  ? poi.value
+  : pins.value.find(p => p.key === activeKey.value) ?? null)
 
 const bookmarkTarget = ref<Pin | null>(null)
 const tripTarget = ref<Pin | null>(null)
@@ -83,7 +86,12 @@ let unmounted = false
 
 onMounted(async () => {
   if (!mapEl.value) return
-  const c = await createMapCanvas(mapEl.value, (key) => (activeKey.value = key))
+  const c = await createMapCanvas(mapEl.value, (key) => (activeKey.value = key), {
+    onPlaceClick(place) {
+      poi.value = place
+      activeKey.value = place.key
+    },
+  })
   if (unmounted) return c.destroy()
   canvas.value = c
   draw(lastPaths)
@@ -378,8 +386,8 @@ async function onTripPick(t: TripSummary, d: number) {
         class="stage__detail"
         :target="activePin"
         @close="activeKey = null"
-        @bookmark="bookmarkTarget = activePin"
-        @trip="tripTarget = activePin"
+        @bookmark="bookmarkTarget = $event"
+        @trip="tripTarget = $event"
       />
     </div>
 

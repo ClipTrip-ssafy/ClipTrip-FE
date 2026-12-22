@@ -8,6 +8,8 @@ import { tripApi } from '../api/endpoints'
 import type { TripDetail, TripPlace } from '../api/types'
 import RouteAttribution from '../components/RouteAttribution.vue'
 import BaseButton from '../components/BaseButton.vue'
+import TripPlaceDialog from '../components/TripPlaceDialog.vue'
+import type { MapPlace } from '../map/mapCanvas'
 import BaseModal from '../components/BaseModal.vue'
 import EmptyState from '../components/EmptyState.vue'
 import LoginRequired from '../components/LoginRequired.vue'
@@ -108,13 +110,28 @@ const dragKey = ref<string | null>(null)
 const flashKey = ref<string | null>(null)
 const mapOpen = ref(true)
 
+const detailPlace = ref<MapPlace | null>(null)
+const detailError = ref('')
+
+function showPlace(place: MapPlace) {
+  detailError.value = ''
+  detailPlace.value = place
+}
+
 const tripMap = useTripMap({
+  onPlaceClick: showPlace,
   board,
   selectedDay,
   hoverKey,
   dragKey,
   onPinClick: (key) => {
-    // 핀을 누르면 목록의 그 카드로 스크롤하고 잠깐 강조한다
+    const place = board.value.flatMap(d => d.places).find(p => p.tripPlaceId === key)
+    if (place && place.latitude != null && place.longitude != null) {
+      showPlace({
+        key, name: place.name, googlePlaceId: place.googlePlaceId, category: place.category,
+        address: place.address, lat: place.latitude, lng: place.longitude,
+      })
+    }
     const el = document.querySelector<HTMLElement>(`[data-key="${key}"]`)
     el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     flashKey.value = key
@@ -226,10 +243,12 @@ const searchNear = computed(() => {
 async function addFromBookmark(place: AddTarget) {
   if (!trip.value || adding.value) return
   const day = addDay.value
+  detailError.value = ''
   adding.value = place.googlePlaceId
   try {
     trip.value = await tripApi.addPlace(trip.value.tripId, { googlePlaceId: place.googlePlaceId, day })
-    ui.toast(`「${place.name}」을(를) ${day}일차 맨 뒤에 넣었어요.`)
+    detailPlace.value = null
+    ui.toast(`${day}일차에 「${place.name}」 추가 완료`)
     // 새로 들어간 카드를 잠깐 강조한다
     const added = trip.value.days.find((d) => d.day === day)?.places.at(-1)
     if (added) {
@@ -243,13 +262,15 @@ async function addFromBookmark(place: AddTarget) {
       }, 1400)
     }
   } catch (e) {
-    ui.toast(errorMessage(e, '일정에 넣지 못했어요.'), 'error')
+    const message = errorMessage(e, '일정에 넣지 못했어요.')
+    if (detailPlace.value) detailError.value = message
+    else ui.toast(message, 'error')
   } finally {
     adding.value = null
   }
 }
 
-watch([tripId, () => auth.me?.userId], () => { action.value = null })
+watch([tripId, () => auth.me?.userId], () => { action.value = null; detailPlace.value = null })
 
 function removePlace(place: TripPlace) {
   const current = trip.value
@@ -454,6 +475,7 @@ function removeTrip() {
               :adding="adding"
               :near="searchNear"
               @add="addFromBookmark"
+              @detail="showPlace"
             />
           </div>
         </aside>
@@ -470,10 +492,23 @@ function removeTrip() {
             :adding="adding"
             :near="searchNear"
             @add="addFromBookmark"
+            @detail="showPlace"
           />
         </div>
       </BaseModal>
 
+
+      <TripPlaceDialog
+        v-if="detailPlace"
+        v-model:day="addDay"
+        :place="detailPlace"
+        :day-count="trip.dayCount"
+        :included="inTrip.get(detailPlace.googlePlaceId) ?? []"
+        :busy="adding !== null"
+        :error="detailError"
+        @close="detailPlace = null"
+        @add="name => detailPlace && addFromBookmark({ googlePlaceId: detailPlace.googlePlaceId, name })"
+      />
 
       <TripFormModal
         :open="editOpen"

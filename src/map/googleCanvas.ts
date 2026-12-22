@@ -37,7 +37,7 @@ export async function createGoogleCanvas(
     zoom: 11,
     // 번호 핀(AdvancedMarker)을 쓰려면 지도 ID 가 필요하다. 없으면 구글이 주는 데모 ID 를 쓴다
     mapId: (import.meta.env.VITE_GOOGLE_MAPS_MAP_ID as string | undefined) || 'DEMO_MAP_ID',
-    clickableIcons: false,
+    clickableIcons: !!opts.onPlaceClick,
     mapTypeControl: false,
     streetViewControl: false,
     fullscreenControl: false,
@@ -45,6 +45,17 @@ export async function createGoogleCanvas(
     cameraControlOptions: { position: ControlPosition.RIGHT_TOP },
     ...(opts.compact ? { disableDefaultUI: true, keyboardShortcuts: false } : {}),
   })
+
+  if (opts.onPlaceClick) {
+    map.addListener('click', (event: google.maps.MapMouseEvent | google.maps.IconMouseEvent) => {
+      if (!('placeId' in event) || !event.placeId || !event.latLng) return
+      event.stop()
+      opts.onPlaceClick?.({
+        key: 'poi:' + event.placeId, googlePlaceId: event.placeId,
+        name: '', category: null, address: null, ...event.latLng.toJSON(),
+      })
+    })
+  }
 
   let markers: google.maps.marker.AdvancedMarkerElement[] = []
   let lines: google.maps.Polyline[] = []

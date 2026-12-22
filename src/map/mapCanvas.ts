@@ -84,7 +84,18 @@ export function fitTargets(pins: MapPin[], fit: boolean | MapPin[]) {
   return fit === true ? pins : fit
 }
 
+export interface MapPlace {
+  key: string
+  googlePlaceId: string
+  name: string
+  category: string | null
+  address: string | null
+  lat: number
+  lng: number
+}
+
 export interface CanvasOptions {
+  onPlaceClick?: (place: MapPlace) => void
   /** 작은 지도: 확대/축소 버튼을 숨기고 가장자리 여백을 줄인다 */
   compact?: boolean
   /** Leaflet에서 연속 선택 시 이전 확대 동작과 겹치지 않도록 한다. */
