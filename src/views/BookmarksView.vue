@@ -1,5 +1,6 @@
 <script setup lang="ts">
-import { computed, ref } from 'vue'
+import { computed, ref, watch } from 'vue'
+import ActionDialog, { type DialogAction } from '../components/ActionDialog.vue'
 import { errorMessage } from '../api/client'
 import { bookmarkApi, tripApi } from '../api/endpoints'
 import type { BookmarkFolder, BookmarkPlace, TripSummary } from '../api/types'
@@ -14,6 +15,8 @@ import { useUiStore } from '../stores/ui'
 
 /** 북마크 (디자인에 없는 화면 — 분석 결과 모달의 장소 카드 스타일을 따른다) */
 const ui = useUiStore()
+const action = ref<DialogAction | null>(null)
+
 const folders = ref<BookmarkFolder[]>([])
 const selectedId = ref<string | null>(null)
 const places = ref<BookmarkPlace[]>([])
@@ -40,6 +43,8 @@ async function loadFolders() {
 }
 
 const auth = useWhenLoggedIn(loadFolders)
+watch(() => auth.me?.userId, () => { action.value = null })
+
 
 async function select(id: string | null) {
   selectedId.value = id
@@ -68,26 +73,35 @@ async function createFolder() {
   }
 }
 
-async function renameFolder() {
-  if (!selected.value) return
-  const name = prompt('폴더 이름', selected.value.name)?.trim()
-  if (!name || name === selected.value.name) return
-  try {
-    const updated = await bookmarkApi.renameFolder(selected.value.bookmarkId, name)
-    folders.value = folders.value.map((f) => (f.bookmarkId === updated.bookmarkId ? updated : f))
-  } catch (e) {
-    ui.toast(errorMessage(e, '이름을 바꾸지 못했어요.'), 'error')
+function renameFolder() {
+  const folder = selected.value
+  if (!folder) return
+  action.value = {
+    title: '폴더 이름 바꾸기',
+    message: '폴더 이름',
+    button: '저장',
+    initialName: folder.name,
+    async run(name) {
+      const updated = await bookmarkApi.renameFolder(folder.bookmarkId, name)
+      folders.value = folders.value.map(f => f.bookmarkId === updated.bookmarkId ? updated : f)
+      ui.toast('폴더 이름을 변경했어요.')
+    },
   }
 }
 
-async function deleteFolder() {
-  if (!selected.value || !confirm(`「${selected.value.name}」 폴더를 삭제할까요? 담긴 장소도 함께 빠져요.`)) return
-  try {
-    await bookmarkApi.deleteFolder(selected.value.bookmarkId)
-    folders.value = folders.value.filter((f) => f.bookmarkId !== selectedId.value)
-    await select(folders.value[0]?.bookmarkId ?? null)
-  } catch (e) {
-    ui.toast(errorMessage(e, '폴더를 삭제하지 못했어요.'), 'error')
+function deleteFolder() {
+  const folder = selected.value
+  if (!folder) return
+  action.value = {
+    title: '폴더를 삭제할까요?',
+    message: `「${folder.name}」 폴더와 폴더에 저장한 북마크가 함께 삭제돼요.`,
+    button: '폴더 삭제',
+    async run() {
+      await bookmarkApi.deleteFolder(folder.bookmarkId)
+      folders.value = folders.value.filter(f => f.bookmarkId !== folder.bookmarkId)
+      await select(folders.value[0]?.bookmarkId ?? null)
+      ui.toast('폴더를 삭제했어요.')
+    },
   }
 }
 
@@ -121,6 +135,7 @@ async function addToTrip(trip: TripSummary, day: number) {
 
 <template>
   <section class="page container">
+    <ActionDialog v-if="action && auth.loggedIn" :action="action" @close="action = null" />
     <SectionHeading as="h1" title="북마크" />
 
     <div class="bm__body">

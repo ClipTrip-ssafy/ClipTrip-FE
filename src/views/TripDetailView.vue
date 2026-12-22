@@ -2,6 +2,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { VueDraggable } from 'vue-draggable-plus'
+import ActionDialog, { type DialogAction } from '../components/ActionDialog.vue'
 import { errorMessage } from '../api/client'
 import { tripApi } from '../api/endpoints'
 import type { TripDetail, TripPlace } from '../api/types'
@@ -27,6 +28,7 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const ui = useUiStore()
+const action = ref<DialogAction | null>(null)
 
 const trip = ref<TripDetail | null>(null)
 const loading = ref(false)
@@ -246,16 +248,25 @@ async function addFromBookmark(place: AddTarget) {
   }
 }
 
-async function removePlace(place: TripPlace) {
-  if (!trip.value || !confirm(`「${place.name}」을(를) 일정에서 뺄까요?`)) return
-  saving.value = true
-  try {
-    await tripApi.removePlace(trip.value.tripId, place.tripPlaceId)
-    await load()
-  } catch (e) {
-    ui.toast(errorMessage(e, '장소를 빼지 못했어요.'), 'error')
-  } finally {
-    saving.value = false
+watch([tripId, () => auth.me?.userId], () => { action.value = null })
+
+function removePlace(place: TripPlace) {
+  const current = trip.value
+  if (!current) return
+  action.value = {
+    title: '장소를 뺄까요?',
+    message: `「${current.title}」 일정에서 이 장소를 제외해요.\n${place.name}`,
+    button: '장소 빼기',
+    async run() {
+      saving.value = true
+      try {
+        await tripApi.removePlace(current.tripId, place.tripPlaceId)
+        await load()
+        ui.toast('일정에서 장소를 뺐어요.')
+      } finally {
+        saving.value = false
+      }
+    },
   }
 }
 
@@ -273,20 +284,25 @@ async function updateTrip(value: TripFormValue) {
   }
 }
 
-async function removeTrip() {
-  if (!trip.value || !confirm(`「${trip.value.title}」 일정을 삭제할까요? 되돌릴 수 없어요.`)) return
-  try {
-    await tripApi.remove(trip.value.tripId)
-    ui.toast('일정을 삭제했어요.')
-    router.push('/trips')
-  } catch (e) {
-    ui.toast(errorMessage(e, '일정을 삭제하지 못했어요.'), 'error')
+function removeTrip() {
+  const current = trip.value
+  if (!current) return
+  action.value = {
+    title: '일정을 삭제할까요?',
+    message: `「${current.title}」 일정을 삭제하면 복구할 수 없어요.`,
+    button: '일정 삭제',
+    async run() {
+      await tripApi.remove(current.tripId)
+      ui.toast('일정을 삭제했어요.')
+      if (tripId.value === current.tripId) await router.push('/trips')
+    },
   }
 }
 </script>
 
 <template>
   <section class="page container">
+    <ActionDialog v-if="action && auth.loggedIn" :action="action" @close="action = null" />
     <RouterLink to="/trips" class="back">← 내 일정</RouterLink>
 
     <LoginRequired v-if="!auth.loggedIn" description="로그인하면 여행 일정을 볼 수 있어요." />
