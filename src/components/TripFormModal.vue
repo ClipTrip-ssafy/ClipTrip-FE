@@ -3,6 +3,7 @@ import { computed, reactive, ref, watch } from 'vue'
 import { todayIso } from '../utils/format'
 import BaseButton from './BaseButton.vue'
 import BaseModal from './BaseModal.vue'
+import TripDateRange from './TripDateRange.vue'
 
 export interface TripFormValue {
   title: string
@@ -33,6 +34,7 @@ watch(
     form.startDate = props.initial?.startDate ?? todayIso()
     form.endDate = props.initial?.endDate ?? form.startDate
   },
+  { immediate: true },
 )
 
 const invalid = computed(() => {
@@ -58,16 +60,7 @@ function submit() {
         <label class="field-label" for="trip-title">일정 이름</label>
         <input id="trip-title" v-model="form.title" class="input" maxlength="100" placeholder="예: 도쿄 3박 4일" />
       </div>
-      <div class="trip-form__row">
-        <div>
-          <label class="field-label" for="trip-start">시작일</label>
-          <input id="trip-start" v-model="form.startDate" class="input" type="date" />
-        </div>
-        <div>
-          <label class="field-label" for="trip-end">종료일</label>
-          <input id="trip-end" v-model="form.endDate" class="input" type="date" :min="form.startDate" />
-        </div>
-      </div>
+      <TripDateRange v-model:start="form.startDate" v-model:end="form.endDate" />
       <p v-if="touched && invalid" class="error-text" role="alert">{{ invalid }}</p>
       <p v-else-if="error" class="error-text" role="alert">{{ error }}</p>
       <BaseButton type="submit" block :loading="busy">{{ submitLabel ?? '일정 만들기' }}</BaseButton>
@@ -80,11 +73,5 @@ function submit() {
   display: flex;
   flex-direction: column;
   gap: 14px;
-}
-
-.trip-form__row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: 8px;
 }
 </style>
