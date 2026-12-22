@@ -10,6 +10,8 @@ import type {
   PlaceRef,
   PlaceSearchItem,
   ReservationBody,
+  ReservationDetail,
+  ReservationSummary,
   ReservationResponse,
   RouteResponse,
   TripCreateBody,
@@ -72,14 +74,19 @@ export const bookmarkApi = {
     http.delete(`/bookmarks/${bookmarkId}/places/${placeId}`),
 }
 
+function notifyTripsChanged<T>(value: T) {
+  window.dispatchEvent(new Event('cliptrip:trips-changed'))
+  return value
+}
+
 export const tripApi = {
   list: (cursor?: string | null) =>
     unwrap<CursorPage<TripSummary>>(http.get('/trips', { params: { cursor: cursor ?? undefined, size: 50 } })),
-  create: (body: TripCreateBody) => unwrap<TripDetail>(http.post('/trips', body)),
+  create: (body: TripCreateBody) => unwrap<TripDetail>(http.post('/trips', body)).then(notifyTripsChanged),
   get: (tripId: string) => unwrap<TripDetail>(http.get(`/trips/${tripId}`)),
   update: (tripId: string, body: Partial<Pick<TripSummary, 'title' | 'startDate' | 'endDate'>>) =>
-    unwrap<TripDetail>(http.patch(`/trips/${tripId}`, body)),
-  remove: (tripId: string) => http.delete(`/trips/${tripId}`),
+    unwrap<TripDetail>(http.patch(`/trips/${tripId}`, body)).then(notifyTripsChanged),
+  remove: (tripId: string) => http.delete(`/trips/${tripId}`).then(notifyTripsChanged),
   addPlace: (tripId: string, body: PlaceRef & { day: number }) =>
     unwrap<TripDetail>(http.post(`/trips/${tripId}/places`, body)),
   reorder: (tripId: string, days: { day: number; tripPlaceIds: number[] }[]) =>
@@ -93,6 +100,14 @@ export const routeApi = {
 }
 
 export const reservationApi = {
+  list: (cursor?: string | null) =>
+    unwrap<CursorPage<ReservationSummary>>(http.get('/reservations', { params: { cursor } })),
+  detail: (id: string) => unwrap<ReservationDetail>(http.get(`/reservations/${id}`)),
+  action: (id: string, action: 'cancel' | 'reschedule' | 'retry', key: string,
+    body?: { newVisitAt?: string; newPartySize?: number }) =>
+    unwrap<ReservationResponse>(http.post(`/reservations/${id}/${action}`, body, {
+      headers: { 'Idempotency-Key': key },
+    })),
   create: (body: ReservationBody, idempotencyKey: string) =>
     unwrap<ReservationResponse>(
       http.post('/reservations', body, { headers: { 'Idempotency-Key': idempotencyKey } }),
