@@ -211,3 +211,7 @@ export function isYoutubeUrl(value: string) {
   }
 }
 
+export function routeLabel(type?: string) {
+  if (type === 'WALKING') return '도보'
+  return '직선거리'
+}

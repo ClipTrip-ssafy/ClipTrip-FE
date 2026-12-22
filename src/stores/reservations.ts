@@ -1,6 +1,6 @@
-import { defineStore } from 'pinia'
-import { ref, watch } from 'vue'
-import type { ReservationStatus } from '../api/types'
+import type { ReservationBody, ReservationStatus } from '../api/types'
+
+export const languages = { ko: '한국어', en: '영어', ja: '일본어', zh: '중국어' }
 
 export interface BookingDraft {
   venueName: string
@@ -9,45 +9,12 @@ export interface BookingDraft {
   reservationName: string
   date: string
   time: string
+  tripId: string
+  callLanguage: ReservationBody['callLanguage']
+  contact: string
+  shareContact: boolean
   requests: string
 }
-
-export interface BookingRecord {
-  reservationId: string
-  status: ReservationStatus
-  callId: string | null
-  venueName: string
-  date: string
-  time: string
-  partySize: number
-  requestedAt: string
-}
-
-const KEY = 'cliptrip.reservations'
-
-/**
- * 백엔드에 예약 목록 조회 API가 아직 없어서, 이 브라우저에서 요청한 예약을
- * localStorage 에 보관해 「예약내역」에 보여준다.
- */
-export const useReservationStore = defineStore('reservations', () => {
-  const records = ref<BookingRecord[]>(read())
-
-  watch(records, (v) => localStorage.setItem(KEY, JSON.stringify(v)), { deep: true })
-
-  function read(): BookingRecord[] {
-    try {
-      return JSON.parse(localStorage.getItem(KEY) ?? '[]')
-    } catch {
-      return []
-    }
-  }
-
-  function add(record: BookingRecord) {
-    records.value = [record, ...records.value.filter((r) => r.reservationId !== record.reservationId)]
-  }
-
-  return { records, add }
-})
 
 export const emptyDraft = (): BookingDraft => ({
   venueName: '',
@@ -56,10 +23,19 @@ export const emptyDraft = (): BookingDraft => ({
   reservationName: '',
   date: '',
   time: '',
+  tripId: '',
+  callLanguage: 'ko',
+  contact: '',
+  shareContact: false,
   requests: '',
 })
 
 export const reservationStatusLabel: Record<ReservationStatus, string> = {
+  DISPATCH_UNKNOWN: '발신 여부 확인 중',
+  UNDETERMINED: '예약 결과 확인 필요',
+  RESCHEDULE_REQUESTED: '변경 요청됨',
+  RESCHEDULE_UNDETERMINED: '변경 결과 확인 필요',
+  CANCELLATION_UNDETERMINED: '취소 결과 확인 필요',
   REQUESTED: '예약 요청됨 · 통화 대기',
   CONFIRMED: '예약 확정',
   NOT_CONFIRMED: '예약 불가',

@@ -5,10 +5,9 @@ import {
   fitPadding,
   type CanvasOptions,
   FOCUS_ZOOM,
-  ROUTE_COLOR,
   fitTargets,
   pinElement,
-  toLine,
+  routeStrokes,
   type MapCanvas,
   type MapPath,
   type MapPin,
@@ -38,7 +37,7 @@ export async function createGoogleCanvas(
     zoom: 11,
     // 번호 핀(AdvancedMarker)을 쓰려면 지도 ID 가 필요하다. 없으면 구글이 주는 데모 ID 를 쓴다
     mapId: (import.meta.env.VITE_GOOGLE_MAPS_MAP_ID as string | undefined) || 'DEMO_MAP_ID',
-    clickableIcons: false,
+    clickableIcons: !!opts.onPlaceClick,
     mapTypeControl: false,
     streetViewControl: false,
     fullscreenControl: false,
@@ -46,6 +45,17 @@ export async function createGoogleCanvas(
     cameraControlOptions: { position: ControlPosition.RIGHT_TOP },
     ...(opts.compact ? { disableDefaultUI: true, keyboardShortcuts: false } : {}),
   })
+
+  if (opts.onPlaceClick) {
+    map.addListener('click', (event: google.maps.MapMouseEvent | google.maps.IconMouseEvent) => {
+      if (!('placeId' in event) || !event.placeId || !event.latLng) return
+      event.stop()
+      opts.onPlaceClick?.({
+        key: 'poi:' + event.placeId, googlePlaceId: event.placeId,
+        name: '', category: null, address: null, ...event.latLng.toJSON(),
+      })
+    })
+  }
 
   let markers: google.maps.marker.AdvancedMarkerElement[] = []
   let lines: google.maps.Polyline[] = []
@@ -62,15 +72,16 @@ export async function createGoogleCanvas(
 
     render(pins: MapPin[], paths: (MapPath | RouteLine)[], fit: boolean | MapPin[]) {
       clear()
-      lines = paths.map(toLine).map(
+      lines = routeStrokes(paths).map(
         (line) =>
           new Polyline({
             map,
             path: line.points.map(([lat, lng]) => ({ lat, lng })),
-            strokeColor: line.color ?? ROUTE_COLOR,
-            strokeOpacity: line.dim ? 0.2 : 0.85,
-            strokeWeight: line.dim ? 3 : 4,
-            zIndex: line.dim ? 1 : 2,
+            strokeColor: line.color,
+            strokeOpacity: line.opacity,
+            strokeWeight: line.weight,
+            zIndex: line.zIndex,
+            clickable: false,
           }),
       )
       markers = pins.map((pin) => {

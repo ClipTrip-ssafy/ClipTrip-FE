@@ -2,10 +2,14 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { VueDraggable } from 'vue-draggable-plus'
+import ActionDialog, { type DialogAction } from '../components/ActionDialog.vue'
 import { errorMessage } from '../api/client'
 import { tripApi } from '../api/endpoints'
 import type { TripDetail, TripPlace } from '../api/types'
+import RouteAttribution from '../components/RouteAttribution.vue'
 import BaseButton from '../components/BaseButton.vue'
+import TripPlaceDialog from '../components/TripPlaceDialog.vue'
+import type { MapPlace } from '../map/mapCanvas'
 import BaseModal from '../components/BaseModal.vue'
 import EmptyState from '../components/EmptyState.vue'
 import LoginRequired from '../components/LoginRequired.vue'
@@ -17,7 +21,7 @@ import { useTripMap, type BoardDay } from '../composables/useTripMap'
 import { useAuthStore } from '../stores/auth'
 import { useUiStore } from '../stores/ui'
 import { dayColor } from '../utils/dayColors'
-import { categoryLabel, formatDate, formatDistance, formatRange } from '../utils/format'
+import { categoryLabel, formatDate, formatDistance, formatRange, routeLabel } from '../utils/format'
 
 /**
  * 일정 상세: 왼쪽은 날짜별 장소 목록, 오른쪽은 지도.
@@ -27,6 +31,7 @@ const route = useRoute()
 const router = useRouter()
 const auth = useAuthStore()
 const ui = useUiStore()
+const action = ref<DialogAction | null>(null)
 
 const trip = ref<TripDetail | null>(null)
 const loading = ref(false)
@@ -105,13 +110,28 @@ const dragKey = ref<string | null>(null)
 const flashKey = ref<string | null>(null)
 const mapOpen = ref(true)
 
+const detailPlace = ref<MapPlace | null>(null)
+const detailError = ref('')
+
+function showPlace(place: MapPlace) {
+  detailError.value = ''
+  detailPlace.value = place
+}
+
 const tripMap = useTripMap({
+  onPlaceClick: showPlace,
   board,
   selectedDay,
   hoverKey,
   dragKey,
   onPinClick: (key) => {
-    // 핀을 누르면 목록의 그 카드로 스크롤하고 잠깐 강조한다
+    const place = board.value.flatMap(d => d.places).find(p => p.tripPlaceId === key)
+    if (place && place.latitude != null && place.longitude != null) {
+      showPlace({
+        key, name: place.name, googlePlaceId: place.googlePlaceId, category: place.category,
+        address: place.address, lat: place.latitude, lng: place.longitude,
+      })
+    }
     const el = document.querySelector<HTMLElement>(`[data-key="${key}"]`)
     el?.scrollIntoView({ behavior: 'smooth', block: 'center' })
     flashKey.value = key
@@ -136,7 +156,7 @@ function distanceText(day: number) {
   const d = tripMap.distanceOf(day)
   if (d === undefined) return '거리 계산 중…'
   if (d === null) return null
-  return d === 0 ? null : formatDistance(d)
+  return d === 0 ? null : `${routeLabel(tripMap.pathTypeOf(day))} ${formatDistance(d)}`
 }
 
 async function toggleMap() {
@@ -182,6 +202,7 @@ const sideTabs = [
 ]
 const bookmarkSheet = ref(false)
 const addDay = ref(1)
+const showTripPlaces = ref(false)
 const adding = ref<string | null>(null)
 
 // 날짜 탭을 고르면 넣을 날짜도 그날로 맞춘다
@@ -222,10 +243,12 @@ const searchNear = computed(() => {
 async function addFromBookmark(place: AddTarget) {
   if (!trip.value || adding.value) return
   const day = addDay.value
+  detailError.value = ''
   adding.value = place.googlePlaceId
   try {
     trip.value = await tripApi.addPlace(trip.value.tripId, { googlePlaceId: place.googlePlaceId, day })
-    ui.toast(`「${place.name}」을(를) ${day}일차 맨 뒤에 넣었어요.`)
+    detailPlace.value = null
+    ui.toast(`${day}일차에 「${place.name}」 추가 완료`)
     // 새로 들어간 카드를 잠깐 강조한다
     const added = trip.value.days.find((d) => d.day === day)?.places.at(-1)
     if (added) {
@@ -239,22 +262,33 @@ async function addFromBookmark(place: AddTarget) {
       }, 1400)
     }
   } catch (e) {
-    ui.toast(errorMessage(e, '일정에 넣지 못했어요.'), 'error')
+    const message = errorMessage(e, '일정에 넣지 못했어요.')
+    if (detailPlace.value) detailError.value = message
+    else ui.toast(message, 'error')
   } finally {
     adding.value = null
   }
 }
 
-async function removePlace(place: TripPlace) {
-  if (!trip.value || !confirm(`「${place.name}」을(를) 일정에서 뺄까요?`)) return
-  saving.value = true
-  try {
-    await tripApi.removePlace(trip.value.tripId, place.tripPlaceId)
-    await load()
-  } catch (e) {
-    ui.toast(errorMessage(e, '장소를 빼지 못했어요.'), 'error')
-  } finally {
-    saving.value = false
+watch([tripId, () => auth.me?.userId], () => { action.value = null; detailPlace.value = null })
+
+function removePlace(place: TripPlace) {
+  const current = trip.value
+  if (!current) return
+  action.value = {
+    title: '장소를 뺄까요?',
+    message: `「${current.title}」 일정에서 이 장소를 제외해요.\n${place.name}`,
+    button: '장소 빼기',
+    async run() {
+      saving.value = true
+      try {
+        await tripApi.removePlace(current.tripId, place.tripPlaceId)
+        await load()
+        ui.toast('일정에서 장소를 뺐어요.')
+      } finally {
+        saving.value = false
+      }
+    },
   }
 }
 
@@ -272,20 +306,25 @@ async function updateTrip(value: TripFormValue) {
   }
 }
 
-async function removeTrip() {
-  if (!trip.value || !confirm(`「${trip.value.title}」 일정을 삭제할까요? 되돌릴 수 없어요.`)) return
-  try {
-    await tripApi.remove(trip.value.tripId)
-    ui.toast('일정을 삭제했어요.')
-    router.push('/trips')
-  } catch (e) {
-    ui.toast(errorMessage(e, '일정을 삭제하지 못했어요.'), 'error')
+function removeTrip() {
+  const current = trip.value
+  if (!current) return
+  action.value = {
+    title: '일정을 삭제할까요?',
+    message: `「${current.title}」 일정을 삭제하면 복구할 수 없어요.`,
+    button: '일정 삭제',
+    async run() {
+      await tripApi.remove(current.tripId)
+      ui.toast('일정을 삭제했어요.')
+      if (tripId.value === current.tripId) await router.push('/trips')
+    },
   }
 }
 </script>
 
 <template>
   <section class="page container">
+    <ActionDialog v-if="action && auth.loggedIn" :action="action" @close="action = null" />
     <RouterLink to="/trips" class="back">← 내 일정</RouterLink>
 
     <LoginRequired v-if="!auth.loggedIn" description="로그인하면 여행 일정을 볼 수 있어요." />
@@ -425,14 +464,18 @@ async function removeTrip() {
             role="region"
             aria-label="지도"
           />
+          <RouteAttribution v-if="sideTab === 'map' && mapOpen && board.some(d => tripMap.pathTypeOf(d.day) === 'WALKING')" />
           <div v-if="sideTab === 'bookmarks'" class="side-panel">
             <TripBookmarkPanel
               v-model:day="addDay"
+              v-model:show-trip="showTripPlaces"
+              :board="board"
               :day-count="trip.dayCount"
               :in-trip="inTrip"
               :adding="adding"
               :near="searchNear"
               @add="addFromBookmark"
+              @detail="showPlace"
             />
           </div>
         </aside>
@@ -442,15 +485,30 @@ async function removeTrip() {
         <div class="sheet-panel">
           <TripBookmarkPanel
             v-model:day="addDay"
+            v-model:show-trip="showTripPlaces"
+            :board="board"
             :day-count="trip.dayCount"
             :in-trip="inTrip"
             :adding="adding"
             :near="searchNear"
             @add="addFromBookmark"
+            @detail="showPlace"
           />
         </div>
       </BaseModal>
 
+
+      <TripPlaceDialog
+        v-if="detailPlace"
+        v-model:day="addDay"
+        :place="detailPlace"
+        :day-count="trip.dayCount"
+        :included="inTrip.get(detailPlace.googlePlaceId) ?? []"
+        :busy="adding !== null"
+        :error="detailError"
+        @close="detailPlace = null"
+        @add="name => detailPlace && addFromBookmark({ googlePlaceId: detailPlace.googlePlaceId, name })"
+      />
 
       <TripFormModal
         :open="editOpen"
@@ -852,6 +910,7 @@ async function removeTrip() {
 
   /* 휴대폰에서는 목록이 더 많이 보이게 지도를 낮게 */
   .tmap {
+    flex: none;
     height: min(30vh, 240px);
   }
 
