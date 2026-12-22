@@ -9,6 +9,7 @@ import BaseButton from '../components/BaseButton.vue'
 import BookmarkPickerModal from '../components/BookmarkPickerModal.vue'
 import LoginRequired from '../components/LoginRequired.vue'
 import PlaceDetailCard from '../components/PlaceDetailCard.vue'
+import DayTabs from '../components/DayTabs.vue'
 import SegmentedTabs from '../components/SegmentedTabs.vue'
 import TripPickerModal from '../components/TripPickerModal.vue'
 import { useWhenLoggedIn } from '../composables/useRequireLogin'
@@ -314,13 +315,7 @@ async function onTripPick(t: TripSummary, d: number) {
             <option v-if="!trips.length" :value="null">일정이 없어요</option>
             <option v-for="t in trips" :key="t.tripId" :value="t.tripId">{{ t.title }}</option>
           </select>
-          <SegmentedTabs
-            v-if="dayOptions.length > 1"
-            v-model="dayModel"
-            :options="dayOptions"
-            label="날짜"
-            class="panel__days"
-          />
+          <DayTabs v-if="dayOptions.length > 1" v-model="dayModel" :options="dayOptions" />
           <p v-if="distance !== null" class="panel__distance">
             {{ routeLabel(pathType) }} <strong>{{ formatDistance(distance) }}</strong>
           </p>
@@ -439,10 +434,6 @@ async function onTripPick(t: TripSummary, d: number) {
 
 .panel__search {
   flex-direction: row;
-}
-
-.panel__days {
-  align-self: flex-start;
 }
 
 .panel__edit {
