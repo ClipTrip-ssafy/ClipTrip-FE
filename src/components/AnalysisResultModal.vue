@@ -170,12 +170,14 @@ async function onTripCreate(value: TripFormValue) {
 </script>
 
 <template>
-  <BaseModal :open="open" :title="detail?.title || '분석 결과'" @close="ui.closeAnalysis()">
+  <BaseModal :open="open" :title="detail?.title || '분석 결과'" :width="980" @close="ui.closeAnalysis()">
     <p v-if="loading" class="result__muted">분석 결과를 불러오는 중…</p>
     <p v-else-if="error" class="error-text" role="alert">{{ error }}</p>
     <template v-else-if="detail">
-      <img class="result__thumb" :src="detail.thumbnailUrl || fallbackImg" alt="" />
-      <p class="result__summary">{{ detail.summary || `영상에서 장소 ${places.length}곳을 찾았어요.` }}</p>
+      <div class="result__intro">
+        <img class="result__thumb" :src="detail.thumbnailUrl || fallbackImg" alt="" />
+        <p class="result__summary">{{ detail.summary || `영상에서 장소 ${places.length}곳을 찾았어요.` }}</p>
+      </div>
       <div v-if="places.length" class="result__list">
         <PlaceCard
           v-for="place in places"
@@ -227,25 +229,50 @@ async function onTripCreate(value: TripFormValue) {
 </template>
 
 <style scoped>
+/* 넓은 창: 썸네일 옆에 요약, 아래에 장소 카드를 두세 줄로 놓아 세로 길이를 줄인다 */
+.result__intro {
+  display: grid;
+  grid-template-columns: 220px minmax(0, 1fr);
+  align-items: center;
+  gap: 18px;
+}
+
 .result__thumb {
   width: 100%;
-  height: 120px;
+  aspect-ratio: 16 / 9;
   border-radius: var(--radius-button);
   object-fit: cover;
 }
 
 .result__summary {
-  margin-top: 10px;
+  margin: 0;
   color: var(--color-ink-soft);
   font-size: var(--fs-body);
   line-height: var(--lh-body);
 }
 
 .result__list {
-  display: flex;
-  flex-direction: column;
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(280px, 1fr));
+  align-items: start;
   gap: 10px;
-  margin-top: 12px;
+  margin-top: 16px;
+}
+
+@media (max-width: 600px) {
+  .result__intro {
+    grid-template-columns: minmax(0, 1fr);
+    gap: 10px;
+  }
+
+  .result__thumb {
+    aspect-ratio: auto;
+    height: 120px;
+  }
+
+  .result__list {
+    grid-template-columns: minmax(0, 1fr);
+  }
 }
 
 .result__muted {

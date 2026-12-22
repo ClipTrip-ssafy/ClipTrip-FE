@@ -2,7 +2,7 @@
 import { computed } from 'vue'
 import type { VideoAnalysisSummary } from '../api/types'
 import fallbackImg from '../assets/img/fujiyoshida.png'
-import { analysisStage, formatDate } from '../utils/format'
+import { formatDate } from '../utils/format'
 import BaseButton from './BaseButton.vue'
 import StatusBadge from './StatusBadge.vue'
 
@@ -10,7 +10,6 @@ const props = defineProps<{ item: VideoAnalysisSummary; retrying?: boolean }>()
 const emit = defineEmits<{ open: [id: string]; retry: [item: VideoAnalysisSummary]; feature: [id: string] }>()
 
 const running = computed(() => props.item.status === 'PENDING' || props.item.status === 'PROCESSING')
-const stage = computed(() => analysisStage(props.item.status, props.item.progress))
 const title = computed(() => props.item.title || '제목을 불러오는 중인 영상')
 const meta = computed(() => {
   const parts = [formatDate(props.item.createdAt)]
@@ -35,11 +34,7 @@ const failed = computed(() => props.item.status === 'FAILED')
         <img :src="item.thumbnailUrl || fallbackImg" alt="" loading="lazy" />
         <div v-if="running" class="card__processing" role="status">
           <span class="card__spin" aria-hidden="true" />
-          <span class="card__stage">{{ stage.text }}</span>
-          <span class="card__steps" :aria-label="`3단계 중 ${Math.max(stage.step, 1)}단계`">
-            <span v-for="n in 3" :key="n" class="card__step" :class="{ 'is-done': n < stage.step, 'is-now': n === stage.step }" />
-          </span>
-          <span v-if="stage.hint" class="card__hint">{{ stage.hint }}</span>
+          <span class="card__stage">영상 보는 중이에요</span>
         </div>
       </div>
       <div class="card__body">
@@ -112,38 +107,6 @@ const failed = computed(() => props.item.status === 'FAILED')
   font-weight: 700;
 }
 
-.card__steps {
-  display: flex;
-  gap: 5px;
-}
-
-.card__step {
-  width: 18px;
-  height: 4px;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.35);
-}
-
-.card__step.is-done {
-  background: #fff;
-}
-
-.card__step.is-now {
-  background: #fff;
-  animation: step-blink 1.2s ease-in-out infinite;
-}
-
-.card__hint {
-  font-size: var(--fs-caption);
-  opacity: 0.85;
-}
-
-@keyframes step-blink {
-  50% {
-    opacity: 0.4;
-  }
-}
-
 .card__spin {
   width: 27px;
   height: 27px;
@@ -204,43 +167,7 @@ const failed = computed(() => props.item.status === 'FAILED')
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .card__stage {
-  font-weight: 700;
-}
-
-.card__steps {
-  display: flex;
-  gap: 5px;
-}
-
-.card__step {
-  width: 18px;
-  height: 4px;
-  border-radius: 2px;
-  background: rgba(255, 255, 255, 0.35);
-}
-
-.card__step.is-done {
-  background: #fff;
-}
-
-.card__step.is-now {
-  background: #fff;
-  animation: step-blink 1.2s ease-in-out infinite;
-}
-
-.card__hint {
-  font-size: var(--fs-caption);
-  opacity: 0.85;
-}
-
-@keyframes step-blink {
-  50% {
-    opacity: 0.4;
-  }
-}
-
-.card__spin {
+  .card__spin {
     animation: none;
   }
 }

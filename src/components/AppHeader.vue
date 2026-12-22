@@ -111,10 +111,33 @@ async function onLogout() {
   border: 0;
   border-radius: 8px;
   background: transparent;
+  transition:
+    transform 0.15s ease,
+    background-color 0.15s ease;
 }
 
 .help:hover {
   background: var(--color-nav-bg);
+}
+
+/* 메뉴 아이콘처럼: 마우스를 올리면 커지고, 누르면 살짝 눌린다 (마우스가 있는 기기에서만) */
+@media (hover: hover) {
+  .help:hover {
+    transform: scale(1.15);
+  }
+}
+
+.help:active {
+  transform: scale(0.9);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .help,
+  .help:hover,
+  .help:active {
+    transform: none;
+    transition: none;
+  }
 }
 
 .account {

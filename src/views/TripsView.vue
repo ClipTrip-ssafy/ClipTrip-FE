@@ -52,13 +52,21 @@ async function create(value: TripFormValue) {
 
 <template>
   <section class="page container">
-    <SectionHeading as="h1" title="내 일정" description="날짜별로 장소를 묶고 방문 순서를 정리하세요.">
+    <SectionHeading as="h1" title="내 일정">
       <BaseButton v-if="auth.loggedIn" @click="formOpen = true">새 일정</BaseButton>
     </SectionHeading>
 
     <div class="trips__body">
       <LoginRequired v-if="!auth.loggedIn" description="로그인하면 여행 일정을 만들고 저장할 수 있어요." />
-      <p v-else-if="loading" class="muted">불러오는 중…</p>
+      <ul v-else-if="loading" class="trips__grid" aria-busy="true" aria-label="일정을 불러오는 중">
+        <li v-for="n in 6" :key="n">
+          <div class="trip trip--skel">
+            <span class="skel" style="width: 42px; height: 23px; border-radius: 12px" />
+            <span class="skel" style="width: 62%; height: 20px; margin-top: 8px" />
+            <span class="skel" style="width: 78%; height: 13px; margin-top: 6px" />
+          </div>
+        </li>
+      </ul>
       <p v-else-if="error" class="error-text">{{ error }}</p>
       <ul v-else-if="trips.length" class="trips__grid">
         <li v-for="trip in trips" :key="trip.tripId">
@@ -109,6 +117,10 @@ async function create(value: TripFormValue) {
   transition:
     box-shadow 0.15s,
     transform 0.15s;
+}
+
+.trip--skel {
+  pointer-events: none;
 }
 
 .trip:hover {

@@ -325,10 +325,18 @@ async function onTripPick(t: TripSummary, d: number) {
           <BaseButton type="submit" :loading="loading">검색</BaseButton>
         </form>
 
-        <p v-if="loading" class="muted">불러오는 중…</p>
-        <p v-else-if="error" class="error-text">{{ error }}</p>
+        <p v-if="!loading && error" class="error-text">{{ error }}</p>
 
-        <ol class="panel__list">
+        <ol v-if="loading" class="panel__list" aria-busy="true" aria-label="장소를 불러오는 중">
+          <li v-for="n in 5" :key="n" class="row skelrow">
+            <span class="skel skel--round" style="width: 26px; height: 26px; flex: none" />
+            <span class="skelrow__lines">
+              <span class="skel" style="width: 60%; height: 14px" />
+              <span class="skel" style="width: 85%; height: 11px" />
+            </span>
+          </li>
+        </ol>
+        <ol v-else class="panel__list">
           <li v-for="(pin, i) in pins" :key="pin.key">
             <div class="row" :class="{ 'is-active': pin.key === activeKey }">
               <button type="button" class="row__main" @click="focus(pin)">
@@ -446,6 +454,20 @@ async function onTripPick(t: TripSummary, d: number) {
   border: 1px solid var(--color-border);
   border-radius: var(--radius-button);
   background: var(--color-surface);
+}
+
+.skelrow {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+}
+
+.skelrow__lines {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
 }
 
 .row.is-active {

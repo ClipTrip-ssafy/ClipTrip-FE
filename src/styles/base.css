@@ -189,3 +189,32 @@ img {
     transition: none;
   }
 }
+
+/* 스켈레톤: 불러오는 동안 실제 모양을 닮은 회색 뼈대를 보여준다 */
+.skel {
+  display: block;
+  border-radius: 8px;
+  background:
+    linear-gradient(90deg, transparent 0%, rgba(255, 255, 255, 0.7) 50%, transparent 100%) 0 0 / 200% 100% no-repeat,
+    var(--color-border);
+  animation: skel-shimmer 1.3s ease-in-out infinite;
+}
+
+.skel--round {
+  border-radius: 50%;
+}
+
+@keyframes skel-shimmer {
+  from {
+    background-position: 150% 0, 0 0;
+  }
+  to {
+    background-position: -50% 0, 0 0;
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .skel {
+    animation: none;
+  }
+}

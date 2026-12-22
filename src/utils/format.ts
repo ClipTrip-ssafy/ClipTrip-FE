@@ -31,6 +31,8 @@ const CATEGORY_LABELS: Record<string, string> = {
   cat_cafe: '카페',
   dog_cafe: '카페',
   bakery: '빵집',
+  bagel_shop: '빵집',
+  sandwich_shop: '식당',
   dessert_shop: '디저트',
   dessert_restaurant: '디저트',
   ice_cream_shop: '디저트',
@@ -209,16 +211,3 @@ export function isYoutubeUrl(value: string) {
   }
 }
 
-/**
- * 분석 진행률을 단계 문구로 바꾼다.
- * 백엔드는 시작 10% → Gemini 분석 끝 60% → 장소 매칭 끝 90% 로만 값을 올려서,
- * 숫자 대신 지금 하는 일을 보여준다. step 은 1~3 (0 이면 아직 대기 중)
- */
-export function analysisStage(status: string, progress: number) {
-  if (status === 'PENDING' || progress < 10)
-    return { step: 0, text: '분석을 준비하고 있어요', hint: null }
-  if (progress < 60)
-    return { step: 1, text: '영상을 보는 중이에요', hint: '영상 길이에 따라 몇 분 걸릴 수 있어요' }
-  if (progress < 90) return { step: 2, text: '장소를 찾는 중이에요', hint: null }
-  return { step: 3, text: '저장하는 중이에요', hint: null }
-}

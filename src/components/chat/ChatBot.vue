@@ -259,6 +259,30 @@ async function request() {
   border-radius: var(--radius-launcher);
   background: var(--color-deep);
   box-shadow: 0 10px 28px rgba(23, 43, 39, 0.25);
+  transition:
+    transform 0.15s ease,
+    box-shadow 0.15s ease;
+}
+
+/* 메뉴 아이콘처럼: 마우스를 올리면 커지고, 누르면 살짝 눌린다 (마우스가 있는 기기에서만) */
+@media (hover: hover) {
+  .launcher:hover {
+    transform: scale(1.1);
+    box-shadow: 0 14px 32px rgba(23, 43, 39, 0.3);
+  }
+}
+
+.launcher:active {
+  transform: scale(0.92);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .launcher,
+  .launcher:hover,
+  .launcher:active {
+    transform: none;
+    transition: none;
+  }
 }
 
 .chat {

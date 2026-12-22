@@ -78,7 +78,6 @@ watch(
     <div class="explore__inner container">
       <div class="explore__copy">
         <h2 id="explore-title" class="title-h2">가고 싶은 곳을<br />한 지도에 모아보세요.</h2>
-        <p class="lead">저장한 장소를 날짜별로 묶고, 방문 순서에 따라 동선을 확인하세요.</p>
         <RouterLink v-slot="{ navigate }" to="/map" custom>
           <BaseButton class="explore__cta" @click="navigate">지도 열기</BaseButton>
         </RouterLink>

@@ -15,6 +15,7 @@ import type {
 } from "../api/types";
 import { createMapCanvas, type MapCanvas, type MapPin } from "../map/mapCanvas";
 import { useFeaturedStore } from "../stores/featured";
+import { useLibraryStore } from "../stores/library";
 import { useUiStore } from "../stores/ui";
 import { categoryLabel } from "../utils/format";
 import {
@@ -39,6 +40,7 @@ const props = defineProps<{
   demo?: VideoAnalysisDetail | null;
 }>();
 const featured = useFeaturedStore();
+const library = useLibraryStore();
 const ui = useUiStore();
 
 const video = computed<VideoAnalysisSummary | null>(() => {
@@ -327,6 +329,10 @@ async function toggleMap() {
   draw(true);
 }
 const strip = computed(() => (props.demo ? [] : featured.videos.slice(0, 12)));
+/** 장소 목록이나 재생 바 번호에 마우스를 올린 장소: 양쪽의 같은 번호를 함께 키운다 */
+const linkedId = ref<string | null>(null);
+/** 분석 중인 영상: 목록 맨 위에 「영상 보는 중」으로 보여주고, 끝나면 일반 영상으로 바뀐다 */
+const analyzing = computed(() => (props.demo ? [] : library.running));
 </script>
 
 <template>
@@ -393,8 +399,15 @@ const strip = computed(() => (props.demo ? [] : featured.videos.slice(0, 12)));
           :key="p.analysisPlaceId"
           type="button"
           class="hv__mark"
-          :class="{ 'is-now': nowPlace?.analysisPlaceId === p.analysisPlaceId }"
+          :class="{
+            'is-now': nowPlace?.analysisPlaceId === p.analysisPlaceId,
+            'is-linked': linkedId === p.analysisPlaceId,
+          }"
           :style="{ left: pct(p.appearStartSec ?? 0) }"
+          @mouseenter="linkedId = p.analysisPlaceId"
+          @mouseleave="linkedId = null"
+          @focus="linkedId = p.analysisPlaceId"
+          @blur="linkedId = null"
           :aria-label="`${formatClock(p.appearStartSec ?? 0)} ${p.name} 장면으로 이동`"
           @click="play(p.appearStartSec ?? 0)"
         >
@@ -417,11 +430,6 @@ const strip = computed(() => (props.demo ? [] : featured.videos.slice(0, 12)));
             >장소 정보를 불러오지 못했어요.</template
           >
           <template v-else-if="!detail">장소를 불러오는 중…</template>
-          <template v-else-if="marks.length">
-            영상 속 장소 {{ places.length }}곳 · 재생 바의 번호를 누르면 그
-            장면으로 이동해요
-          </template>
-          <template v-else>영상 속 장소 {{ places.length }}곳</template>
         </p>
         <button
           v-if="!props.demo"
@@ -470,7 +478,12 @@ const strip = computed(() => (props.demo ? [] : featured.videos.slice(0, 12)));
               class="hv__item"
               :class="{
                 'is-now': nowPlace?.analysisPlaceId === p.analysisPlaceId,
+                'is-linked': linkedId === p.analysisPlaceId,
               }"
+              @mouseenter="linkedId = p.analysisPlaceId"
+              @mouseleave="linkedId = null"
+              @focus="linkedId = p.analysisPlaceId"
+              @blur="linkedId = null"
               :aria-current="
                 nowPlace?.analysisPlaceId === p.analysisPlaceId
                   ? 'true'
@@ -498,17 +511,33 @@ const strip = computed(() => (props.demo ? [] : featured.videos.slice(0, 12)));
       </section>
 
       <section
-        v-if="strip.length > 1"
+        v-if="strip.length + analyzing.length > 1"
         class="hv__videos"
         aria-labelledby="hv-videos-title"
       >
         <h2 v-if="props.wide" id="hv-videos-title" class="hv__places-title">
-          내 분석 영상 <span>{{ strip.length }}개</span>
+          내 분석 영상 <span>{{ strip.length + analyzing.length }}개</span>
         </h2>
         <ul
           class="hv__strip"
           :aria-label="props.wide ? undefined : '첫 화면에 띄울 영상 고르기'"
         >
+          <li v-for="v in analyzing" :key="v.analysisId">
+            <div class="hv__thumb hv__thumb--running" :title="v.title ?? ''">
+              <span class="hv__thumbmedia">
+                <img
+                  :src="v.thumbnailUrl || `https://i.ytimg.com/vi/${youtubeId(v.videoUrl)}/mqdefault.jpg`"
+                  alt=""
+                  loading="lazy"
+                />
+                <span class="hv__thumbspin" aria-hidden="true" />
+              </span>
+              <span class="hv__thumbtext">
+                <span class="hv__thumbtitle">{{ v.title || "새 영상" }}</span>
+                <span class="hv__thumbstate" role="status">영상 보는 중이에요</span>
+              </span>
+            </div>
+          </li>
           <li v-for="v in strip" :key="v.analysisId">
             <button
               type="button"
@@ -743,6 +772,12 @@ const strip = computed(() => (props.demo ? [] : featured.videos.slice(0, 12)));
   transform: scale(1.25);
 }
 
+/* 오른쪽 목록에서 이 장소에 마우스를 올렸을 때: 재생 바의 같은 번호도 커지고 이름이 뜬다 */
+.hv__mark.is-linked .hv__dot {
+  background: var(--color-primary);
+  transform: scale(1.3);
+}
+
 .hv__tip {
   position: absolute;
   bottom: calc(100% + 6px);
@@ -761,7 +796,8 @@ const strip = computed(() => (props.demo ? [] : featured.videos.slice(0, 12)));
 }
 
 .hv__mark:hover .hv__tip,
-.hv__mark:focus-visible .hv__tip {
+.hv__mark:focus-visible .hv__tip,
+.hv__mark.is-linked .hv__tip {
   opacity: 1;
 }
 
@@ -847,6 +883,64 @@ const strip = computed(() => (props.demo ? [] : featured.videos.slice(0, 12)));
 
 .hv__thumb[aria-pressed="true"] img {
   border-color: var(--color-primary);
+}
+
+.hv__thumb--running {
+  opacity: 1;
+  cursor: default;
+}
+
+.hv__thumbmedia {
+  position: relative;
+  flex: none;
+  display: block;
+}
+
+.hv__thumbmedia img {
+  display: block;
+  filter: brightness(0.55);
+}
+
+.hv__thumbspin {
+  position: absolute;
+  top: 50%;
+  left: 50%;
+  width: 18px;
+  height: 18px;
+  margin: -9px 0 0 -9px;
+  border: 2px solid #fff;
+  border-right-color: transparent;
+  border-radius: 50%;
+  animation: hv-thumbspin 0.9s linear infinite;
+}
+
+@keyframes hv-thumbspin {
+  to {
+    transform: rotate(360deg);
+  }
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hv__thumbspin {
+    animation: none;
+  }
+}
+
+.hv__thumbtext {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+  min-width: 0;
+}
+
+.hv__thumbstate {
+  color: var(--color-primary);
+  font-size: var(--fs-caption);
+  font-weight: 700;
+}
+
+.hv--wide .hv__thumb--running:hover {
+  background: none;
 }
 
 .hv__thumbtitle {
@@ -1071,10 +1165,26 @@ const strip = computed(() => (props.demo ? [] : featured.videos.slice(0, 12)));
   color: #fff;
   font-size: 12px;
   font-weight: 800;
+  transition:
+    transform 0.15s ease,
+    background-color 0.15s ease;
 }
 
 .hv__item.is-now .hv__itemno {
   background: var(--color-primary);
+}
+
+/* 목록 줄이나 재생 바의 같은 번호에 마우스를 올리면 번호가 커진다 */
+.hv__item.is-linked .hv__itemno {
+  background: var(--color-primary);
+  transform: scale(1.15);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .hv__itemno,
+  .hv__dot {
+    transition: none;
+  }
 }
 
 .hv__itembody {

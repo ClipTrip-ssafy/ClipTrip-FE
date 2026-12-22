@@ -121,11 +121,28 @@ async function addToTrip(trip: TripSummary, day: number) {
 
 <template>
   <section class="page container">
-    <SectionHeading as="h1" title="북마크" description="영상과 지도에서 찾은 장소를 폴더별로 모아두세요." />
+    <SectionHeading as="h1" title="북마크" />
 
     <div class="bm__body">
       <LoginRequired v-if="!auth.loggedIn" description="로그인하면 장소를 폴더별로 모을 수 있어요." />
-      <p v-else-if="loading && !folders.length" class="muted">불러오는 중…</p>
+      <div v-else-if="loading && !folders.length" class="bm" aria-busy="true" aria-label="북마크를 불러오는 중">
+        <aside class="bm__folders">
+          <span class="skel" style="height: 40px" />
+          <div class="bm__skelfolders">
+            <span v-for="n in 4" :key="n" class="skel" style="height: 40px; border-radius: 10px" />
+          </div>
+        </aside>
+        <div class="bm__places">
+          <span class="skel" style="width: 160px; height: 24px" />
+          <div class="bm__grid bm__skelgrid">
+              <div v-for="n in 4" :key="n" class="bm__skelcard">
+                <span class="skel" style="width: 60%; height: 15px" />
+                <span class="skel" style="width: 85%; height: 12px" />
+                <span class="skel" style="width: 50%; height: 30px; margin-top: 6px; border-radius: 10px" />
+              </div>
+          </div>
+        </div>
+      </div>
       <p v-else-if="error" class="error-text">{{ error }}</p>
       <div v-else class="bm">
         <aside class="bm__folders">
@@ -163,7 +180,13 @@ async function addToTrip(trip: TripSummary, day: number) {
                 <BaseButton size="sm" variant="danger" @click="deleteFolder">삭제</BaseButton>
               </div>
             </div>
-            <p v-if="placesLoading" class="muted">불러오는 중…</p>
+            <div v-if="placesLoading" class="bm__grid" aria-busy="true" aria-label="장소를 불러오는 중">
+              <div v-for="n in 4" :key="n" class="bm__skelcard">
+                <span class="skel" style="width: 60%; height: 15px" />
+                <span class="skel" style="width: 85%; height: 12px" />
+                <span class="skel" style="width: 50%; height: 30px; margin-top: 6px; border-radius: 10px" />
+              </div>
+            </div>
             <div v-else-if="places.length" class="bm__grid">
               <PlaceCard v-for="p in places" :key="p.placeId" :name="p.name" :category="p.category" :address="p.address">
                 <BaseButton variant="outline" @click="tripTarget = p">일정에 추가</BaseButton>
@@ -279,6 +302,27 @@ async function addToTrip(trip: TripSummary, day: number) {
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
+}
+
+.bm__skelfolders {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  margin-top: 14px;
+}
+
+.bm__skelgrid {
+  margin-top: 18px;
+}
+
+.bm__skelcard {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-button);
+  background: #fdfcf9;
 }
 
 .bm__grid {

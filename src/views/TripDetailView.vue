@@ -6,10 +6,12 @@ import { errorMessage } from '../api/client'
 import { tripApi } from '../api/endpoints'
 import type { TripDetail, TripPlace } from '../api/types'
 import BaseButton from '../components/BaseButton.vue'
+import BaseModal from '../components/BaseModal.vue'
 import EmptyState from '../components/EmptyState.vue'
 import LoginRequired from '../components/LoginRequired.vue'
 import SectionHeading from '../components/SectionHeading.vue'
 import SegmentedTabs from '../components/SegmentedTabs.vue'
+import TripBookmarkPanel, { type AddTarget } from '../components/TripBookmarkPanel.vue'
 import TripFormModal, { type TripFormValue } from '../components/TripFormModal.vue'
 import { useTripMap, type BoardDay } from '../composables/useTripMap'
 import { useAuthStore } from '../stores/auth'
@@ -170,6 +172,79 @@ function onGripKey(e: KeyboardEvent, dayIndex: number, index: number) {
   requestAnimationFrame(() => document.getElementById(`grip-${place!.tripPlaceId}`)?.focus())
 }
 
+/* ---------- 북마크에서 꺼내 넣기 ---------- */
+
+/** 오른쪽 칸: 지도 또는 북마크 (넓은 화면). 좁은 화면에서는 북마크를 아래에서 올라오는 창으로 연다 */
+const sideTab = ref<'map' | 'bookmarks'>('map')
+const sideTabs = [
+  { value: 'map' as const, label: '지도' },
+  { value: 'bookmarks' as const, label: '장소 추가' },
+]
+const bookmarkSheet = ref(false)
+const addDay = ref(1)
+const adding = ref<string | null>(null)
+
+// 날짜 탭을 고르면 넣을 날짜도 그날로 맞춘다
+watch(selectedDay, (day) => {
+  if (day !== null) addDay.value = day
+})
+watch(trip, (t) => {
+  if (t && addDay.value > t.dayCount) addDay.value = t.dayCount
+})
+watch(sideTab, async (tab) => {
+  if (tab !== 'map') return
+  await nextTick()
+  tripMap.resize()
+})
+
+/** googlePlaceId → 그 장소가 들어 있는 날짜들 (목록에 「N일차에 있음」 표시) */
+const inTrip = computed(() => {
+  const map = new Map<string, number[]>()
+  for (const d of board.value) {
+    for (const p of d.places) {
+      if (!p.googlePlaceId) continue
+      const days = map.get(p.googlePlaceId) ?? []
+      if (!days.includes(d.day)) map.set(p.googlePlaceId, [...days, d.day])
+    }
+  }
+  return map
+})
+
+/** 검색할 때 기준 위치: 넣을 날짜의 마지막 장소, 없으면 일정의 아무 장소 */
+const searchNear = computed(() => {
+  const withPos = (list: TripPlace[]) => [...list].reverse().find((p) => p.latitude != null && p.longitude != null)
+  const p =
+    withPos(board.value.find((d) => d.day === addDay.value)?.places ?? []) ??
+    withPos(board.value.flatMap((d) => d.places))
+  return p ? { lat: p.latitude!, lng: p.longitude! } : null
+})
+
+async function addFromBookmark(place: AddTarget) {
+  if (!trip.value || adding.value) return
+  const day = addDay.value
+  adding.value = place.googlePlaceId
+  try {
+    trip.value = await tripApi.addPlace(trip.value.tripId, { googlePlaceId: place.googlePlaceId, day })
+    ui.toast(`「${place.name}」을(를) ${day}일차 맨 뒤에 넣었어요.`)
+    // 새로 들어간 카드를 잠깐 강조한다
+    const added = trip.value.days.find((d) => d.day === day)?.places.at(-1)
+    if (added) {
+      flashKey.value = added.tripPlaceId
+      await nextTick()
+      if (!bookmarkSheet.value) {
+        document.querySelector(`[data-key="${added.tripPlaceId}"]`)?.scrollIntoView({ behavior: 'smooth', block: 'nearest' })
+      }
+      window.setTimeout(() => {
+        if (flashKey.value === added.tripPlaceId) flashKey.value = null
+      }, 1400)
+    }
+  } catch (e) {
+    ui.toast(errorMessage(e, '일정에 넣지 못했어요.'), 'error')
+  } finally {
+    adding.value = null
+  }
+}
+
 async function removePlace(place: TripPlace) {
   if (!trip.value || !confirm(`「${place.name}」을(를) 일정에서 뺄까요?`)) return
   saving.value = true
@@ -214,7 +289,25 @@ async function removeTrip() {
     <RouterLink to="/trips" class="back">← 내 일정</RouterLink>
 
     <LoginRequired v-if="!auth.loggedIn" description="로그인하면 여행 일정을 볼 수 있어요." />
-    <p v-else-if="loading && !trip" class="muted">불러오는 중…</p>
+    <div v-else-if="loading && !trip" class="skelpage" aria-busy="true" aria-label="일정을 불러오는 중">
+      <span class="skel" style="width: 240px; max-width: 70%; height: 38px" />
+      <span class="skel" style="width: 280px; max-width: 85%; height: 16px; margin-top: 12px" />
+      <div class="workspace skelpage__ws">
+        <div class="skelpage__days">
+          <div v-for="d in 2" :key="d" class="skelpage__day">
+            <span class="skel" style="width: 120px; height: 20px" />
+            <div v-for="n in 3" :key="n" class="skelpage__stop">
+              <span class="skel skel--round" style="width: 24px; height: 24px; flex: none" />
+              <span class="skelpage__lines">
+                <span class="skel" style="width: 55%; height: 14px" />
+                <span class="skel" style="width: 35%; height: 11px" />
+              </span>
+            </div>
+          </div>
+        </div>
+        <span class="skel skelpage__map" />
+      </div>
+    </div>
     <EmptyState v-else-if="error" title="일정을 열 수 없어요" :description="error" />
     <template v-else-if="trip">
       <SectionHeading
@@ -231,8 +324,8 @@ async function removeTrip() {
           <div class="toolbar">
             <SegmentedTabs v-model="selected" :options="dayTabs" label="지도에 강조할 날짜" />
             <span v-if="saving" class="toolbar__saving">저장 중…</span>
+            <BaseButton class="toolbar__bookmark" variant="outline" size="sm" @click="bookmarkSheet = true">장소 추가</BaseButton>
           </div>
-          <p class="hint">카드를 끌어다 놓으면 순서가 바뀌고, 다른 날에 놓으면 그날로 옮겨져요. 지도가 바로 따라 바뀌어요.</p>
           <p class="sr-only" aria-live="polite">{{ announce }}</p>
 
           <div class="days" :aria-busy="saving">
@@ -314,19 +407,50 @@ async function removeTrip() {
                     <button type="button" class="tool tool--danger" :disabled="saving" @click="removePlace(p)">빼기</button>
                   </li>
                 </VueDraggable>
-                <p v-if="!d.places.length" class="day__empty">여기로 장소를 끌어다 놓거나, 분석 결과·북마크에서 추가해 보세요.</p>
+                <p v-if="!d.places.length" class="day__empty">여기로 장소를 끌어다 놓거나, 「장소 추가」에서 북마크나 검색으로 넣어 보세요.</p>
               </div>
             </section>
           </div>
         </div>
 
         <aside class="workspace__map" aria-label="일정 지도">
+          <SegmentedTabs v-model="sideTab" class="side-tabs" :options="sideTabs" label="오른쪽 칸 보기" block />
           <button type="button" class="map-toggle" :aria-expanded="mapOpen" @click="toggleMap">
             {{ mapOpen ? '지도 접기' : '지도 펼치기' }}
           </button>
-          <div :ref="(el) => (tripMap.mapEl.value = el as HTMLElement | null)" class="tmap" role="region" aria-label="지도" />
+          <div
+            v-show="sideTab === 'map'"
+            :ref="(el) => (tripMap.mapEl.value = el as HTMLElement | null)"
+            class="tmap"
+            role="region"
+            aria-label="지도"
+          />
+          <div v-if="sideTab === 'bookmarks'" class="side-panel">
+            <TripBookmarkPanel
+              v-model:day="addDay"
+              :day-count="trip.dayCount"
+              :in-trip="inTrip"
+              :adding="adding"
+              :near="searchNear"
+              @add="addFromBookmark"
+            />
+          </div>
         </aside>
       </div>
+
+      <BaseModal :open="bookmarkSheet" title="장소 추가" :width="520" @close="bookmarkSheet = false">
+        <div class="sheet-panel">
+          <TripBookmarkPanel
+            v-model:day="addDay"
+            :day-count="trip.dayCount"
+            :in-trip="inTrip"
+            :adding="adding"
+            :near="searchNear"
+            @add="addFromBookmark"
+          />
+        </div>
+      </BaseModal>
+
 
       <TripFormModal
         :open="editOpen"
@@ -366,8 +490,29 @@ async function removeTrip() {
 .workspace__map {
   position: sticky;
   top: calc(var(--header-h) + 16px);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
   height: calc(100vh - var(--header-h) - 32px);
   min-height: 420px;
+}
+
+.side-panel {
+  flex: 1;
+  min-height: 0;
+  padding: 14px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-bg);
+}
+
+.sheet-panel {
+  height: min(60vh, 520px);
+}
+
+/* 넓은 화면에서는 오른쪽 칸 탭을 쓰고, 목록 위 버튼은 좁은 화면에서만 */
+.toolbar__bookmark {
+  display: none;
 }
 
 .tmap {
@@ -375,7 +520,8 @@ async function removeTrip() {
   position: relative;
   z-index: 0;
   isolation: isolate;
-  height: 100%;
+  flex: 1;
+  min-height: 0;
   overflow: hidden;
   border: 1px solid var(--color-border);
   border-radius: var(--radius-card);
@@ -404,6 +550,51 @@ async function removeTrip() {
   flex-direction: column;
   gap: 16px;
   margin-top: 14px;
+}
+
+.skelpage {
+  margin-top: 18px;
+}
+
+.skelpage__ws {
+  margin-top: 28px;
+}
+
+.skelpage__days {
+  display: flex;
+  flex-direction: column;
+  gap: 16px;
+}
+
+.skelpage__day {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  padding: 18px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.skelpage__stop {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 12px;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-button);
+}
+
+.skelpage__lines {
+  display: flex;
+  flex: 1;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.skelpage__map {
+  min-height: 420px;
+  border-radius: var(--radius-card);
 }
 
 .day {
@@ -448,12 +639,6 @@ async function removeTrip() {
   margin-left: auto;
   color: var(--color-ink-soft);
   font-size: var(--fs-caption);
-}
-
-.hint {
-  margin-top: 10px;
-  color: var(--color-ink-soft);
-  font-size: var(--fs-small);
 }
 
 .hint__saving {
@@ -634,6 +819,21 @@ async function removeTrip() {
 
 /* 태블릿·모바일: 지도를 위에 붙여두고 접을 수 있게 */
 @media (max-width: 900px) {
+  /* 좁은 화면: 오른쪽 칸 탭 대신 목록 위 버튼으로 북마크 창을 연다. 지도는 늘 보인다 */
+  .side-tabs,
+  .side-panel {
+    display: none;
+  }
+
+  .tmap {
+    display: block !important;
+  }
+
+  .toolbar__bookmark {
+    display: inline-flex;
+    margin-left: auto;
+  }
+
   .workspace {
     /* 1fr 만 쓰면 긴 주소 글자 때문에 칸이 화면보다 넓어진다 */
     grid-template-columns: minmax(0, 1fr);

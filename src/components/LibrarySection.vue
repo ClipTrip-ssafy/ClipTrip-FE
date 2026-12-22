@@ -61,12 +61,19 @@ const hasMore = computed(() => (props.limit ? list.value.length > props.limit : 
         id="library-title"
         :as="as"
         title="영상 보관함"
-        description="분석 중인 영상과 저장된 결과를 확인하세요."
       >
         <SegmentedTabs v-model="filter" :options="options" label="분석 상태" />
       </SectionHeading>
 
-      <p v-if="library.loading && !library.loaded" class="library__muted">불러오는 중…</p>
+      <div v-if="library.loading && !library.loaded" class="library__grid" aria-busy="true" aria-label="영상을 불러오는 중">
+        <div v-for="n in 6" :key="n" class="library__skel">
+          <span class="skel library__skelthumb" />
+          <div class="library__skelbody">
+            <span class="skel" style="width: 80%; height: 16px" />
+            <span class="skel" style="width: 45%; height: 12px" />
+          </div>
+        </div>
+      </div>
       <p v-else-if="library.error" class="error-text">{{ library.error }}</p>
       <div v-else-if="visible.length" class="library__grid">
         <VideoCard
@@ -114,9 +121,23 @@ const hasMore = computed(() => (props.limit ? list.value.length > props.limit : 
   margin-top: 32px;
 }
 
-.library__muted {
-  margin-top: 32px;
-  color: var(--color-ink-soft);
+.library__skel {
+  overflow: hidden;
+  border: 1px solid var(--color-border);
+  border-radius: var(--radius-card);
+  background: var(--color-surface);
+}
+
+.library__skelthumb {
+  aspect-ratio: 400.7 / 212;
+  border-radius: 0;
+}
+
+.library__skelbody {
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+  padding: 17px 18px 18px;
 }
 
 .library__more {
