@@ -6,6 +6,7 @@ import ActionDialog, { type DialogAction } from '../components/ActionDialog.vue'
 import { errorMessage } from '../api/client'
 import { tripApi } from '../api/endpoints'
 import type { TripDetail, TripPlace } from '../api/types'
+import RouteAttribution from '../components/RouteAttribution.vue'
 import BaseButton from '../components/BaseButton.vue'
 import BaseModal from '../components/BaseModal.vue'
 import EmptyState from '../components/EmptyState.vue'
@@ -18,7 +19,7 @@ import { useTripMap, type BoardDay } from '../composables/useTripMap'
 import { useAuthStore } from '../stores/auth'
 import { useUiStore } from '../stores/ui'
 import { dayColor } from '../utils/dayColors'
-import { categoryLabel, formatDate, formatDistance, formatRange } from '../utils/format'
+import { categoryLabel, formatDate, formatDistance, formatRange, routeLabel } from '../utils/format'
 
 /**
  * 일정 상세: 왼쪽은 날짜별 장소 목록, 오른쪽은 지도.
@@ -138,7 +139,7 @@ function distanceText(day: number) {
   const d = tripMap.distanceOf(day)
   if (d === undefined) return '거리 계산 중…'
   if (d === null) return null
-  return d === 0 ? null : formatDistance(d)
+  return d === 0 ? null : `${routeLabel(tripMap.pathTypeOf(day))} ${formatDistance(d)}`
 }
 
 async function toggleMap() {
@@ -442,6 +443,7 @@ function removeTrip() {
             role="region"
             aria-label="지도"
           />
+          <RouteAttribution v-if="sideTab === 'map' && mapOpen && board.some(d => tripMap.pathTypeOf(d.day) === 'WALKING')" />
           <div v-if="sideTab === 'bookmarks'" class="side-panel">
             <TripBookmarkPanel
               v-model:day="addDay"

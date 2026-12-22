@@ -4,10 +4,9 @@ import {
   fitPadding,
   type CanvasOptions,
   FOCUS_ZOOM,
-  ROUTE_COLOR,
   fitTargets,
   pinElement,
-  toLine,
+  routeStrokes,
   type MapCanvas,
   type MapPath,
   type MapPin,
@@ -34,16 +33,9 @@ export function createLeafletCanvas(
 
     render(pins: MapPin[], paths: (MapPath | RouteLine)[], fit: boolean | MapPin[]) {
       layer.clearLayers()
-      paths
-        .map(toLine)
-        .sort((a, b) => Number(!a.dim) - Number(!b.dim))
-        .forEach((line) =>
-          L.polyline(line.points, {
-            color: line.color ?? ROUTE_COLOR,
-            weight: line.dim ? 3 : 4,
-            opacity: line.dim ? 0.2 : 0.85,
-          }).addTo(layer),
-        )
+      routeStrokes(paths).forEach(({ points, color, weight, opacity }) => {
+        L.polyline(points, { color, weight, opacity, interactive: false }).addTo(layer)
+      })
       pins.forEach((pin) => {
         const icon = L.divIcon({ className: '', html: pinElement(pin), iconSize: [30, 30], iconAnchor: [15, 15] })
         L.marker([pin.lat, pin.lng], { icon, title: pin.title, zIndexOffset: pin.active || pin.pulse ? 1000 : pin.dim ? -500 : 0 })

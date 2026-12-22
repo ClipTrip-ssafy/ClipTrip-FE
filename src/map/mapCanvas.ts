@@ -29,8 +29,25 @@ export interface RouteLine {
   dim?: boolean
 }
 
-export function toLine(line: MapPath | RouteLine): RouteLine {
+function toLine(line: MapPath | RouteLine): RouteLine {
   return Array.isArray(line) ? { points: line } : line
+}
+
+// 외곽선을 먼저 그려 구간이 겹치더라도 경로 안쪽이 끊겨 보이지 않게 한다.
+export function routeStrokes(paths: (MapPath | RouteLine)[]) {
+  const lines = paths.map(toLine)
+  const active = lines.filter(line => !line.dim)
+  return [
+    ...lines.filter(line => line.dim).map(line => ({
+      points: line.points, color: line.color ?? ROUTE_COLOR, weight: 3, opacity: 0.28, zIndex: 1,
+    })),
+    ...active.map(line => ({
+      points: line.points, color: '#FFFFFF', weight: 7, opacity: 0.92, zIndex: 2,
+    })),
+    ...active.map(line => ({
+      points: line.points, color: line.color ?? ROUTE_COLOR, weight: 4, opacity: 1, zIndex: 3,
+    })),
+  ]
 }
 
 export interface MapCanvas {
@@ -47,7 +64,7 @@ export interface MapCanvas {
 }
 
 export const DEFAULT_CENTER = { lat: 35.6812, lng: 139.7671 }
-export const ROUTE_COLOR = '#28766d'
+const ROUTE_COLOR = '#E95120'
 export const FIT_PADDING = 60
 export const FOCUS_ZOOM = 15
 

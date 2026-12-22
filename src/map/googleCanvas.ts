@@ -5,10 +5,9 @@ import {
   fitPadding,
   type CanvasOptions,
   FOCUS_ZOOM,
-  ROUTE_COLOR,
   fitTargets,
   pinElement,
-  toLine,
+  routeStrokes,
   type MapCanvas,
   type MapPath,
   type MapPin,
@@ -62,15 +61,16 @@ export async function createGoogleCanvas(
 
     render(pins: MapPin[], paths: (MapPath | RouteLine)[], fit: boolean | MapPin[]) {
       clear()
-      lines = paths.map(toLine).map(
+      lines = routeStrokes(paths).map(
         (line) =>
           new Polyline({
             map,
             path: line.points.map(([lat, lng]) => ({ lat, lng })),
-            strokeColor: line.color ?? ROUTE_COLOR,
-            strokeOpacity: line.dim ? 0.2 : 0.85,
-            strokeWeight: line.dim ? 3 : 4,
-            zIndex: line.dim ? 1 : 2,
+            strokeColor: line.color,
+            strokeOpacity: line.opacity,
+            strokeWeight: line.weight,
+            zIndex: line.zIndex,
+            clickable: false,
           }),
       )
       markers = pins.map((pin) => {

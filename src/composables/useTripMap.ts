@@ -11,6 +11,7 @@ export interface BoardDay {
 }
 
 interface DayRoute {
+  pathType?: string
   /** 이 동선을 계산한 장소 순서. 순서가 바뀌면 다시 계산한다 */
   key: string
   /** 미터. 계산 중이면 undefined, 계산 실패면 null */
@@ -40,7 +41,7 @@ export function useTripMap(opts: {
   const routes = ref<Record<number, DayRoute>>({})
 
   // 같은 장소 순서는 다시 부르지 않는다 (옮겼다가 되돌려도 그대로 재사용)
-  const cache = new Map<string, Promise<{ distance: number; paths: MapPath[] } | null>>()
+  const cache = new Map<string, Promise<{ pathType: string; distance: number; paths: MapPath[] } | null>>()
   let fitted = false
   let unmounted = false
 
@@ -53,7 +54,7 @@ export function useTripMap(opts: {
     if (!hit) {
       hit = routeApi
         .get(stops.map((p) => Number(p.placeId)))
-        .then((r) => ({ distance: r.totalDistanceMeters, paths: r.legs.map((leg) => leg.path) }))
+        .then((r) => ({ pathType: r.pathType, distance: r.totalDistanceMeters, paths: r.legs.map((leg) => leg.path) }))
         .catch(() => {
           cache.delete(key)
           return null
@@ -78,15 +79,14 @@ export function useTripMap(opts: {
         next[d.day] = { key, distance: stops.length ? 0 : null, paths: [] }
         continue
       }
-      // 계산이 끝날 때까지는 직선으로 순서만 보여준다
-      next[d.day] = { key, distance: undefined, paths: [stops.map((p) => [p.latitude, p.longitude])] }
+      next[d.day] = { key, distance: undefined, paths: [] }
       jobs.push(
         fetchRoute(key, stops).then((r) => {
           const cur = routes.value[d.day]
           if (unmounted || !cur || cur.key !== key) return
           routes.value = {
             ...routes.value,
-            [d.day]: r ? { key, distance: r.distance, paths: r.paths } : { ...cur, distance: null },
+            [d.day]: r ? { key, ...r } : { ...cur, distance: null },
           }
           draw(false)
         }),
@@ -123,7 +123,6 @@ export function useTripMap(opts: {
     return board.value.flatMap((d) =>
       (routes.value[d.day]?.paths ?? []).map((points) => ({
         points,
-        color: dayColor(d.day),
         dim: selectedDay.value !== null && d.day !== selectedDay.value,
       })),
     )
@@ -174,6 +173,7 @@ export function useTripMap(opts: {
   return {
     mapEl,
     distanceOf,
+    pathTypeOf: (day: number) => routes.value[day]?.pathType,
     resize: () => canvas.value?.resize(),
     focus: (p: TripPlace) => located(p) && canvas.value?.focus(p.latitude, p.longitude),
   }

@@ -4,6 +4,7 @@ import { useRoute, useRouter } from 'vue-router'
 import { errorMessage } from '../api/client'
 import { bookmarkApi, placeApi, routeApi, tripApi } from '../api/endpoints'
 import type { BookmarkFolder, PlaceSearchItem, TripDetail, TripSummary } from '../api/types'
+import RouteAttribution from '../components/RouteAttribution.vue'
 import BaseButton from '../components/BaseButton.vue'
 import BookmarkPickerModal from '../components/BookmarkPickerModal.vue'
 import LoginRequired from '../components/LoginRequired.vue'
@@ -13,7 +14,7 @@ import TripPickerModal from '../components/TripPickerModal.vue'
 import { useWhenLoggedIn } from '../composables/useRequireLogin'
 import { createMapCanvas, type MapCanvas, type MapPath } from '../map/mapCanvas'
 import { useUiStore } from '../stores/ui'
-import { categoryLabel, formatDistance } from '../utils/format'
+import { categoryLabel, formatDistance, routeLabel } from '../utils/format'
 
 /** 지도 (디자인에 없는 화면): 일정 동선 / 북마크 / 장소 검색 */
 type Mode = 'trip' | 'bookmark' | 'search'
@@ -47,6 +48,7 @@ const trips = ref<TripSummary[]>([])
 const tripId = ref<string | null>((route.query.trip as string) ?? null)
 const trip = ref<TripDetail | null>(null)
 const day = ref<number>(1)
+const pathType = ref<string>()
 const distance = ref<number | null>(null)
 
 const folders = ref<BookmarkFolder[]>([])
@@ -125,7 +127,10 @@ async function loadTripList() {
   if (!tripId.value) tripId.value = trips.value[0]?.tripId ?? null
 }
 
+let tripRequest = 0
 async function showTrip() {
+  const request = ++tripRequest
+  const stale = () => request !== tripRequest || mode.value !== 'trip'
   pins.value = []
   distance.value = null
   lastPaths = []
@@ -134,7 +139,9 @@ async function showTrip() {
   error.value = null
   try {
     if (trip.value?.tripId !== tripId.value) {
-      trip.value = await tripApi.get(tripId.value)
+      const loaded = await tripApi.get(tripId.value)
+      if (stale()) return
+      trip.value = loaded
       if (!trip.value.days.some((d) => d.day === day.value)) day.value = 1
     }
     const stops = (trip.value.days.find((d) => d.day === day.value)?.places ?? []).filter(
@@ -152,14 +159,18 @@ async function showTrip() {
     }))
     if (stops.length >= 2) {
       const r = await routeApi.get(stops.map((p) => Number(p.placeId)))
+      if (stale()) return
+      pathType.value = r.pathType
       distance.value = r.totalDistanceMeters
       lastPaths = r.legs.map((leg) => leg.path)
     }
   } catch (e) {
-    error.value = errorMessage(e, '동선을 불러오지 못했어요.')
+    if (!stale()) error.value = errorMessage(e, '동선을 불러오지 못했어요.')
   } finally {
-    loading.value = false
-    draw(lastPaths)
+    if (!stale()) {
+      loading.value = false
+      draw(lastPaths)
+    }
   }
 }
 
@@ -303,8 +314,9 @@ async function onTripPick(t: TripSummary, d: number) {
             class="panel__days"
           />
           <p v-if="distance !== null" class="panel__distance">
-            이동 거리 <strong>{{ formatDistance(distance) }}</strong>
+            {{ routeLabel(pathType) }} <strong>{{ formatDistance(distance) }}</strong>
           </p>
+          <RouteAttribution v-if="distance !== null && pathType === 'WALKING'" />
           <!-- 지도 탭은 보기 전용. 순서·날짜를 바꾸는 편집은 일정 상세에서 한다 -->
           <RouterLink v-if="tripId" v-slot="{ navigate }" :to="`/trips/${tripId}`" custom>
             <BaseButton variant="outline" size="sm" class="panel__edit" @click="navigate">이 일정 편집하기</BaseButton>
